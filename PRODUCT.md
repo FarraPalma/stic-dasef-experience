@@ -16,8 +16,8 @@ Contexto documentado a partir de `AGENTS.md`, `STATUS.md` y el encargo de revisi
 ## Experiencias
 
 - Presentación comercial: cinematográfica, con escenas variadas, titulares grandes, poco texto y narrativa visual. Conserva la escaleta, avance manual, enlaces a las demos y presupuesto posterior a la reunión.
-- Trabajador: producto móvil de controles grandes, navegación sencilla y mínima carga visual; distinguir tipos de aviso y priorizar el trabajo actual, mapas, cronómetros, informes y firma.
-- Oficina y dirección: software empresarial de jerarquía clara, tablas y planificación legibles, mapas y seguimiento coherentes.
+- Trabajador: producto móvil para personas sin conocimientos informáticos. Cuatro pantallas: Inicio, Trabajos, Disponibles y Vehículo. Priorizar el siguiente trabajo y los avisos importantes; una acción principal por estado, llamada y navegación directas, parte guiado sin volver a pedir datos conocidos.
+- Oficina y dirección: inicio centrado en pendientes, con indicadores que abren listas concretas. Priorizar urgencias y avisos que requieren intervención. Mantener mapa, planificación, estadísticas, configuración e históricos en secciones secundarias. No requiere formación técnica para las operaciones habituales.
 - WhatsApp: conversaciones simuladas legibles y ligadas al expediente y al siguiente paso autorizado.
 
 ## Brand Commitments

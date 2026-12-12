@@ -67,10 +67,12 @@ async function photoData(file: File): Promise<Photo> {
 export function ReportForm({ state, worker }: { state: Demo; worker: WorkerId }) {
   const draftKey = `stic-dasef-report-draft:${state.type}:${state.receivedAt}:${worker}`
   const [draft] = useState(() => {
-    try { return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<WorkReport & { unsigned: boolean }> }
-    catch { return {} as Partial<WorkReport & { unsigned: boolean }> }
+    try { return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<WorkReport & { unsigned: boolean; step: number }> }
+    catch { return {} as Partial<WorkReport & { unsigned: boolean; step: number }> }
   })
   const form = useRef<HTMLFormElement>(null)
+  const [step, setStep] = useState(Math.min(2, Math.max(0, draft.step ?? 0)))
+  const [closeAsked, setCloseAsked] = useState(false)
   const [signature, setSignature] = useState<string | undefined>(draft.signature)
   const [unsigned, setUnsigned] = useState(draft.unsigned ?? false)
   const [photos, setPhotos] = useState<Photo[]>(draft.photos ?? [])
@@ -82,29 +84,37 @@ export function ReportForm({ state, worker }: { state: Demo; worker: WorkerId })
     const data = Object.fromEntries(new FormData(form.current))
     try {
       const cached = JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<WorkReport>
-      sessionStorage.setItem(draftKey, JSON.stringify({ notes: data.notes ?? '', result: data.result ?? '', materials: data.materials ?? '', observations: data.observations ?? '', justification: data.justification ?? cached.justification ?? '', photos, signature, unsigned }))
+      sessionStorage.setItem(draftKey, JSON.stringify({ notes: data.notes ?? '', result: data.result ?? '', materials: data.materials ?? '', observations: data.observations ?? '', justification: data.justification ?? cached.justification ?? '', photos, signature, unsigned, step }))
       setDraftStatus('Borrador guardado en esta pestaña.')
     } catch { setDraftStatus('No se pudo guardar el borrador. Mantén esta pestaña abierta hasta cerrar el parte.') }
   }
-  useEffect(saveDraft, [photos, signature, unsigned])
+  useEffect(() => { saveDraft(); setCloseAsked(false) }, [photos, signature, unsigned, step])
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
+    if (step < 2) { next(); return }
     const data = new FormData(event.currentTarget)
     const report: WorkReport = {
       notes: String(data.get('notes')), result: String(data.get('result')), materials: String(data.get('materials')),
       observations: String(data.get('observations')), photos,
       signature: unsigned ? undefined : signature, justification: unsigned ? String(data.get('justification')) : undefined,
     }
-    if (!validReport(report)) { setError('Completa el informe, resultado, materiales, al menos una foto y la firma o su justificación.'); return }
+    if (!validReport(report)) { setError('Completa el informe, resultado, materiales, al menos una foto y la firma o su justificación.'); setStep(!report.notes.trim() || !report.result || !report.materials.trim() ? 0 : !photos.length ? 1 : 2); return }
+    if (!closeAsked) { setCloseAsked(true); return }
     caseAction(state.type, { type: 'close', actor: worker, report })
   }
-  return <form ref={form} className="report-form" onSubmit={submit} onChange={saveDraft}><h3>Parte de trabajo digital</h3><p className="muted">Completa el informe, añade al menos una foto y recoge la firma o su justificación.</p>
-    <fieldset><legend>Informe y resultado</legend>
+  function next() {
+    const data = new FormData(form.current!)
+    if (step === 0 && (!String(data.get('notes')).trim() || !String(data.get('result')) || !String(data.get('materials')).trim())) { setError('Escribe qué has hecho, el resultado y el material utilizado.'); return }
+    if (step === 1 && !photos.length) { setError('Añade al menos una fotografía del trabajo.'); return }
+    setError(''); setStep(step + 1)
+  }
+  return <form ref={form} className="report-form" noValidate onSubmit={submit} onChange={() => {setCloseAsked(false);saveDraft()}}><h3>Completar parte</h3><p className="report-step" role="status">Paso {step + 1} de 3 · {['Trabajo realizado', 'Fotografías', 'Firma del cliente'][step]}</p><p className="muted">El aviso, cliente, trabajador y tiempos se incorporan automáticamente.</p>
+    <fieldset hidden={step !== 0}><legend>Trabajo realizado</legend>
     <label>Informe del trabajador<textarea name="notes" aria-label="Informe del trabajador" maxLength={1600} required defaultValue={draft.notes} /></label>
     <label>Resultado<select name="result" aria-label="Resultado" required defaultValue={draft.result ?? ''}><option value="">Selecciona el resultado</option>{results.map(result => <option key={result}>{result}</option>)}</select></label>
-    <label>Material utilizado<input name="materials" maxLength={600} required placeholder="Indica el material o «Sin material»" defaultValue={draft.materials} /></label>
-    <label>Observaciones adicionales<textarea name="observations" aria-label="Observaciones adicionales" maxLength={800} defaultValue={draft.observations} /><span className="muted">Opcional.</span></label>
-    </fieldset><fieldset><legend>Evidencias del trabajo</legend>
+    <label>Material utilizado<input name="materials" maxLength={600} required placeholder="Indica el material o «Sin material»" defaultValue={draft.materials} /></label><button type="button" className="text-link" onClick={() => { (form.current!.elements.namedItem('materials') as HTMLInputElement).value = 'Sin material'; setCloseAsked(false); saveDraft() }}>No he utilizado material</button>
+    <details className="secondary-details"><summary>Añadir observaciones (opcional)</summary><label>Observaciones adicionales<textarea name="observations" aria-label="Observaciones adicionales" maxLength={800} defaultValue={draft.observations} /><span className="muted">Opcional.</span></label></details>
+    </fieldset><fieldset hidden={step !== 1}><legend>Fotografías del trabajo</legend>
     <label className="photo-upload">Fotografías del trabajo<span className="upload-action">{loading ? 'Preparando fotografías…' : 'Añadir fotografías'}</span><input type="file" aria-label="Fotografías del trabajo" aria-describedby={'photo-guide-' + state.type} accept="image/jpeg,image/png,image/webp" multiple disabled={loading} onChange={async event => {
       const files = Array.from(event.target.files ?? [])
       setLoading(true)
@@ -117,12 +127,12 @@ export function ReportForm({ state, worker }: { state: Demo; worker: WorkerId })
       finally { setLoading(false); event.target.value = '' }
     }} /><span className="muted" id={'photo-guide-' + state.type}>Al menos una foto. Máximo 3 · JPG, PNG o WebP.</span></label>
     <div className="report-photos">{photos.map((photo, i) => <div key={i}><img src={photo.data} alt={photo.name} /><button type="button" className="btn btn-light" onClick={() => setPhotos(photos.filter((_, n) => n !== i))}>Eliminar foto</button></div>)}</div>
-    </fieldset><fieldset><legend>Conformidad del cliente</legend>
+    </fieldset><fieldset hidden={step !== 2}><legend>Firma del cliente</legend>
     <label className="check-label"><input type="checkbox" checked={unsigned} onChange={event => setUnsigned(event.target.checked)} /> No es posible obtener la firma</label>
     {unsigned ? <label>Motivo justificado<textarea name="justification" aria-label="Motivo justificado" required maxLength={500} defaultValue={draft.justification} /></label> : <Signature change={setSignature} initial={signature} />}
     </fieldset><p className="draft-status" role="status">{draftStatus}</p>
     {error && <p role="alert" className="error">{error}</p>}
-    <button className="btn btn-primary" disabled={loading}>Cerrar parte</button>
+    <div className="report-navigation">{closeAsked ? <div className="inline-confirm" role="alert"><p>¿Cerrar el parte? Quedará disponible para oficina con las fotos y la firma.</p><button className="btn btn-primary" type="submit" disabled={loading}>Confirmar cierre</button><button className="btn btn-light" type="button" onClick={() => setCloseAsked(false)}>Volver al parte</button></div> : <>{step > 0 && <button className="btn btn-light" type="button" onClick={() => {setError('');setStep(step - 1)}}>Atrás</button>}{step < 2 ? <button className="btn btn-primary" type="button" onClick={next} disabled={loading}>Continuar</button> : <button className="btn btn-primary" type="submit" disabled={loading}>Cerrar parte</button>}</>}</div>
   </form>
 }
 

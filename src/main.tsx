@@ -13,6 +13,7 @@ import { notices } from './scenarios'
 import { dispatch, useDemo } from './store'
 import './styles.css'
 import './experience.css'
+import './distill.css'
 
 const demoLinks = [
   { href: '/demo/oficina', name: 'Oficina', title: 'Centro de operaciones', description: 'Gestiona avisos, citas y asignaciones.', icon: LayoutDashboard },
@@ -40,11 +41,15 @@ function Header({ path }: { path: string }) {
     window.addEventListener('keydown', dismiss)
     return () => window.removeEventListener('keydown', dismiss)
   }, [open])
+  const operational = path.startsWith('/demo/') || path === '/live'
+  const primary = links.filter(item => !operational || item.href.startsWith('/demo/'))
+  const secondary = links.filter(item => !item.href.startsWith('/demo/'))
   return <header className="topbar"><div className="shell header-layout">
     <Brand />
     <button className="icon-btn menu-toggle" type="button" aria-controls="main-navigation" aria-expanded={open} aria-label={open ? 'Cerrar navegación' : 'Abrir navegación'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
     <nav id="main-navigation" className={open ? 'topnav open' : 'topnav'} aria-label="Navegación principal">
-      {links.map(({ href, name, icon: Icon }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setOpen(false)}><Icon size={18} aria-hidden="true" /><span>{name}</span>{path === href && <span className="nav-current" aria-hidden="true" />}</a>)}
+      {primary.map(({ href, name, icon: Icon }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setOpen(false)}><Icon size={18} aria-hidden="true" /><span>{name}</span>{path === href && <span className="nav-current" aria-hidden="true" />}</a>)}
+      {operational && <details className="nav-more"><summary>Más</summary><div>{secondary.map(item => <a key={item.href} href={item.href} onClick={event => {setOpen(false);event.currentTarget.closest('details')?.removeAttribute('open')}}>{item.name}</a>)}<a href="/stic">Presentadores</a></div></details>}
     </nav>
     <span className="header-demo"><i /> Demostración</span>
   </div></header>
@@ -66,7 +71,7 @@ function Home() {
         </div>
         <div className="hero-flow" aria-label="Operación conectada"><a href="/demo/oficina"><LayoutDashboard size={17} /> Oficina</a><ArrowRight size={15} /><a href="/demo/whatsapp"><MessageCircle size={17} /> WhatsApp</a><ArrowRight size={15} /><a href="/demo/trabajador"><Smartphone size={17} /> Trabajador</a></div>
       </div>
-      <a className="hero-case" href="/demo/oficina" onClick={() => dispatch({ type: 'select', notice: 'normal' })} aria-label={'Abrir aviso de demostración ' + notice.id}>
+      <a className="hero-case" href="/demo/oficina?aviso=normal" onClick={() => dispatch({ type: 'select', notice: 'normal' })} aria-label={'Abrir aviso de demostración ' + notice.id}>
         <div className="hero-case-top"><span><span className="case-dot" /> Aviso de demostración</span><ArrowDownRight size={20} /></div>
         <h2>{notice.title}</h2><p>{notice.customer} · {notice.area}</p>
         <div className="hero-case-status"><CircleCheck size={18} /><span>{labels[state.phase]}</span></div>

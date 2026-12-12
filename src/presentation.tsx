@@ -31,7 +31,7 @@ function SceneVisual({ kind }: { kind: SceneKind }) {
   if (kind === 'conversation') return <div className="scene-conversation-art" aria-label="Coordinación de la visita"><div><strong>Cliente</strong><p>Concierta su cita por WhatsApp.</p></div><div><strong>Oficina</strong><p>Revisa y aprueba la propuesta.</p><Check size={20} /></div><div><strong>Trabajador</strong><p>Recibe mapa, dirección y plazos.</p></div><span>La salida se comunica al iniciar el desplazamiento.</span></div>
   if (kind === 'worker') {
     const job = workspace.cases.guard
-    return <div className="scene-phone"><div className="scene-phone-head"><span>DASEF</span><span>Equipo de campo</span></div><p>Intervenciones y alertas</p><h2>{notices.guard.title}</h2><span className="scene-phone-status">{labels[job.phase]}</span><div className="scene-phone-time"><span>Plazo máximo de llegada · 3 h</span><strong>{job.arrivedAt ? 'Llegada registrada' : remainingText(Math.max(0, deadline(job)! - now))}</strong></div><p><MapPin size={16} /> {notices.guard.address}</p><div className="scene-phone-foot">Agenda · Fotografías · Firma</div></div>
+    return <div className="scene-phone"><div className="scene-phone-head"><span>DASEF</span><span>Equipo de campo</span></div><p>Inicio · Siguiente trabajo</p><h2>{notices.guard.title}</h2><span className="scene-phone-status">{labels[job.phase]}</span><div className="scene-phone-time"><span>Plazo máximo de llegada · 3 h</span><strong>{job.arrivedAt ? 'Llegada registrada' : remainingText(Math.max(0, deadline(job)! - now))}</strong></div><p><MapPin size={16} /> {notices.guard.address}</p><div className="scene-phone-foot">Inicio · Trabajos · Disponibles · Vehículo</div></div>
   }
   return <div className="scene-record-art"><div><span>{notice.id}</span><span>{labels[state.phase]}</span></div><h2>{notice.title}</h2><p>{notice.customer} · {notice.area}</p><dl><div><dt>Procedencia</dt><dd>{notice.origin}</dd></div><div><dt>Trabajador</dt><dd>{state.appointment ? workerName(state.appointment.worker) : 'Asignación pendiente'}</dd></div></dl><span className="scene-record-note">Expediente compartido · Datos de demostración</span></div>
 }
@@ -40,8 +40,10 @@ export function Presentation() {
   const [index, setIndex] = useState(() => Math.min(slides.length - 1, Math.max(0, (Number(new URLSearchParams(location.search).get('diapositiva')) || 1) - 1)) | 0)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [fullscreenError, setFullscreenError] = useState(false)
+  const workspace = useDemo()
   const slide = slides[index]
   const kind = sceneKinds[index]
+  const demoPath = kind === 'worker' ? '/demo/trabajador?aviso=guard&trabajador=' + (workspace.cases.guard.appointment?.worker ?? workspace.cases.guard.guardWorker ?? 'marcos') : kind === 'planning' ? '/demo/oficina?seccion=agenda' : kind === 'record' ? '/demo/oficina?aviso=' + workspace.active : slide.path
   const firstSentence = slide.body.match(/^.*?[.!?](?:\s|$)/)?.[0].trim() ?? slide.body
   const summary = ['priority', 'conversation', 'direction', 'worker'].includes(kind) ? firstSentence : slide.body
   function go(next: number) {
@@ -78,7 +80,7 @@ export function Presentation() {
     <section key={index} className={'slide scene scene-' + kind} aria-label={slide.title} aria-live="polite">
       {kind === 'cover' && <img className="scene-photo" src="/tecnico-dasef.webp" alt="" />}
       <div className="slide-content"><h1>{slide.headline}</h1><p>{summary}</p>
-        {slide.path && <a className="btn btn-mint" href={slide.path} target={isFullscreen ? '_blank' : undefined} rel={isFullscreen ? 'noopener' : undefined}>{slide.action} <ArrowRight size={18} /></a>}
+        {slide.path && <a className="btn btn-mint" href={demoPath} target={isFullscreen ? '_blank' : undefined} rel={isFullscreen ? 'noopener' : undefined}>{slide.action} <ArrowRight size={18} /></a>}
       </div>
       <div className="scene-visual"><SceneVisual kind={kind} /></div>
       {kind === 'cover' && <p className="scene-signature">STIC <span>×</span> Grupo DASEF</p>}

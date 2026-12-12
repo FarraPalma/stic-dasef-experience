@@ -8,6 +8,7 @@ import { caseAction, dispatch, useClock, useDemo } from './store'
 import { dateTime } from './timing'
 import { Report } from './reports'
 import { useVisualTime } from './useVisualTime'
+import { TaskDashboard, SectionNav, useSection, isActiveWork } from './tasks'
 
 const px = (value: number) => 35 + value * 66
 const py = (value: number) => 475 - value * 53
@@ -49,14 +50,14 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
   function select(notice: NoticeType) { setSelected(notice); dispatch({ type: 'select', notice }) }
   return <section id="mapa-operativo" className="panel side-panel live-panel" aria-label="DASEF Live">
     <div className="panel-heading"><MapPin /><div><h2>DASEF Live</h2><p>Flota y recorridos simulados · Última actualización {dateTime(now)}</p></div></div>
-    <div className="inbox-filters">
+    <details className="map-filters"><summary>Filtrar el mapa</summary><div className="inbox-filters">
       <label>Tipo<select aria-label="Tipo en mapa" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
       <label>Prioridad<select value={priority} onChange={event => setPriority(event.target.value)}><option value="all">Todas</option><option value="priority">Urgente / Guardia</option><option value="planned">Programada</option></select></label>
       <label>Estado<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">Todos</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
       <label>Día del recorrido<select value={routeDay} onChange={event => setRouteDay(event.target.value)}>{days.map((day, i) => <option key={day.short} value={i}>{day.label}</option>)}</select></label>
       {!worker && <label>Trabajador<select value={person} onChange={event => setPerson(event.target.value)}><option value="all">Toda la flota</option>{workers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     </div>
-    <div className="live-grid"><div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
+    </details><div className="live-grid"><div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
       <svg viewBox="0 0 640 520" aria-hidden="true">
         <rect width="640" height="520" fill="#e6efea" />
         <path d="M470 0Q420 170 480 270T475 520H640V0Z" fill="#c7e4e6" />
@@ -91,10 +92,10 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
       <p>{notices[state.type].address} · {labels[state.phase]}</p>
       {ranking.map((item, i) => <article className="map-worker" key={item.id}><strong>{item.name}{i === 0 && item.available && ' · Recomendado'}</strong>
         <p>{item.role} · {item.km} km · Trayecto {item.eta} min</p><p>{item.available ? 'Compatible con disponibilidad' : 'Sin disponibilidad o permiso para este aviso'}</p>
-        {canClaim(workspace, state, item.id, now) && <button className="btn btn-primary" onClick={() => caseAction(state.type, { type: 'claim', actor: item.id })}>{worker ? 'Coger siniestro' : 'Asignar trabajador'}</button>}
+        {canClaim(workspace, state, item.id, now) && <button className={'btn ' + (i === 0 ? 'btn-primary' : 'btn-light')} onClick={() => caseAction(state.type, { type: 'claim', actor: item.id })}>{worker ? 'Coger siniestro' : 'Asignar trabajador'}</button>}
         {!worker && ['diy', 'direct'].includes(state.type) && state.phase === 'incoming' && item.available && <button className="btn btn-light" onClick={() => { caseAction(state.type, { type: 'worker', worker: item.id }); caseAction(state.type, { type: 'accept' }) }}>Preparar cita con este técnico</button>}
       </article>)}
-      <a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type : '/demo/oficina'} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención <ArrowRight size={16} /></a>
+      <a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención <ArrowRight size={16} /></a>
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
     <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => { const status = workerStatus(workspace, person.id, now); return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small>{status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span> })}</div>
   </section>
@@ -103,10 +104,12 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
 export function Direction() {
   const workspace = useDemo()
   const cases = Object.values(workspace.cases)
-  return <main className="shell workspace direction-workspace"><div className="view-title"><div><h1>Panel de dirección</h1><p>Flota, seguimiento e histórico de intervenciones.</p></div></div>
-    <OperationsOverview />
-    <LiveMap />
-    <section className="panel side-panel direction-summary"><h2>Resumen de guardias</h2>
+  const [section, setSection] = useSection('pendientes', ['pendientes', 'mapa', 'historico', 'ajustes'])
+  return <main className="shell workspace direction-workspace"><div className="view-title"><div><h1>Dirección</h1><p>Revisa lo pendiente y abre el aviso para resolverlo.</p></div></div>
+    <SectionNav label="Secciones de dirección" value={section} change={setSection} items={[{id:'pendientes',label:'Pendientes'},{id:'mapa',label:'Mapa'},{id:'historico',label:'Histórico'},{id:'ajustes',label:'Ajustes'}]} />
+    <div className="task-pane" hidden={section !== 'pendientes'}><TaskDashboard /></div>
+    <div className="task-pane" hidden={section !== 'mapa'}><LiveMap /></div>
+    <section className="panel side-panel direction-summary task-pane" hidden={section !== 'ajustes'}><h2>Resumen de guardias</h2>
       <p>Envío simulado fuera del turno nocturno · {time(workspace.guard.summaryAt)}.</p>
       <label>Horario de envío<input aria-label="Horario de envío del resumen" type="time" value={time(workspace.guard.summaryAt)} onChange={event => {
         const [h, m] = event.target.value.split(':').map(Number)
@@ -116,9 +119,9 @@ export function Direction() {
       {workspace.cases.guard.report && <p>{workspace.cases.guard.summarySentAt ? 'WhatsApp enviado · ' + dateTime(workspace.cases.guard.summarySentAt) : 'Envío programado · ' + dateTime(workspace.cases.guard.summaryDueAt)}</p>}
       <Report state={workspace.cases.guard} />
     </section>
-    <section className="panel side-panel"><h2>Histórico de intervenciones y partes</h2>
+    <section className="panel side-panel task-pane" hidden={section !== 'historico'}><details className="secondary-details"><summary>Estadísticas</summary><OperationsOverview /></details><h2>Histórico de intervenciones y partes</h2>
       <table className="operations-table"><caption className="sr-only">Estado de avisos, asignaciones y partes</caption><thead><tr><th scope="col">Aviso</th><th scope="col">Estado</th><th scope="col">Trabajador</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead><tbody>
-        {cases.map(state => <Fragment key={state.type}><tr><th scope="row"><span>{notices[state.type].id}</span><strong>{notices[state.type].title}</strong></th><td data-label="Estado">{labels[state.phase]}</td><td data-label="Trabajador">{state.appointment ? workerName(state.appointment.worker) : state.reservedBy ? workerName(state.reservedBy) + ' · Reserva pendiente de cita' : 'Asignación pendiente'}</td><td><a className="text-link" href="/demo/oficina" onClick={() => dispatch({ type: 'select', notice: state.type })} aria-label={'Abrir aviso ' + notices[state.type].id}>Abrir aviso <ArrowRight size={15} /></a></td></tr>{state.report && <tr className="operations-report-row"><td colSpan={4}><Report state={state} /></td></tr>}</Fragment>)}
+        {cases.map(state => <Fragment key={state.type}><tr><th scope="row"><span>{notices[state.type].id}</span><strong>{notices[state.type].title}</strong></th><td data-label="Estado">{labels[state.phase]}</td><td data-label="Trabajador">{state.appointment ? workerName(state.appointment.worker) : state.reservedBy ? workerName(state.reservedBy) + ' · Reserva pendiente de cita' : 'Asignación pendiente'}</td><td><a className="text-link" href={'/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })} aria-label={'Abrir aviso ' + notices[state.type].id}>Abrir aviso <ArrowRight size={15} /></a></td></tr>{state.report && <tr className="operations-report-row"><td colSpan={4}><Report state={state} /></td></tr>}</Fragment>)}
       </tbody></table>
     </section>
   </main>
@@ -126,10 +129,12 @@ export function Direction() {
 export function OperationsOverview({ compact = false }: { compact?: boolean }) {
   const workspace = useDemo()
   const cases = Object.values(workspace.cases)
-  return <dl className={'operations-overview' + (compact ? ' compact' : '')} aria-label="Resumen operativo">
-    <div><dt>Avisos</dt><dd>{cases.length}</dd></div>
-    <div><dt>Pendientes de aprobación</dt><dd>{cases.filter(state => state.phase === 'review').length}</dd></div>
-    <div><dt>Intervenciones cerradas</dt><dd>{cases.filter(state => state.phase === 'finished').length}</dd></div>
-  </dl>
+  const items = compact ? [
+    {label:'Nuevos avisos', count:cases.filter(state => state.phase === 'incoming').length, list:'new'},
+    {label:'Citas por aprobar', count:cases.filter(state => state.phase === 'review').length, list:'review'},
+    {label:'Trabajos activos', count:cases.filter(isActiveWork).length, list:'active'},
+  ] : [{label:'Avisos',count:cases.length,list:'all'},{label:'Pendientes de aprobación',count:cases.filter(state => state.phase === 'review').length,list:'review'},{label:'Intervenciones cerradas',count:cases.filter(state => state.phase === 'finished').length,list:'all'}]
+  return <dl className={'operations-overview' + (compact ? ' compact' : '')} aria-label="Resumen operativo">{items.map(item => <div key={item.label}><dt>{compact ? <a href={'/demo/oficina?lista=' + item.list}>{item.label} <ArrowRight size={16} /></a> : item.label}</dt><dd>{item.count}</dd></div>)}</dl>
 }
+
 export function LivePage() { return <main className="shell workspace"><div className="view-title"><div><h1>Mapa operativo</h1><p>Consulta la flota, compara recorridos y asigna los avisos.</p></div><a className="btn btn-light" href="/demo/oficina">Ir a oficina <ArrowRight size={17} /></a></div><LiveMap /></main> }

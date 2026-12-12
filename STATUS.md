@@ -1,5 +1,18 @@
 # Estado
 
+## Simplificación con Impeccable distill · 12 de diciembre de 2026
+
+Entrega autorizada para GitHub y Netlify con la configuración existente. Se conservan la portada y la presentación comercial.
+
+- Oficina y dirección abren en pendientes: nuevos avisos, citas por aprobar, trabajos activos y trabajadores disponibles. Cada indicador abre su lista; urgencias y guardias requieren atención primero. El expediente se abre al elegir un aviso; en móvil ocupa la pantalla sin la lista encima.
+- Navegación general reducida a las cuatro experiencias y «Más». Mapa, agenda, histórico, estadísticas y configuración siguen accesibles en secciones secundarias; filtros y datos completos se muestran cuando se piden.
+- Se conservan Aceptar, Llamar, Rechazar, duración +/−, selección de trabajador y aprobación/modificación/devolución de propuestas. Rechazo y cierre de parte requieren confirmación explícita, sin una ventana emergente adicional.
+- Trabajador utiliza cuatro pantallas: Inicio, Trabajos, Disponibles y Vehículo. Inicio muestra el siguiente trabajo y avisos importantes; cada intervención presenta la siguiente acción permitida, llamada al cliente y navegación externa. La agenda sigue en Trabajos y el mapa muestra solo su operativa autorizada.
+- Parte guiado en tres pasos: trabajo realizado, fotos y firma. Los datos del aviso, cliente, trabajador y tiempos se incorporan desde el sistema; observaciones quedan opcionales y secundarias. «No he utilizado material» es una elección explícita. Se mantienen los requisitos, límites y borradores recuperables, incluido el paso actual.
+- Demostraciones y enlaces entre oficina, trabajador y WhatsApp abren el aviso o sección correspondiente. No se envían llamadas ni mensajes automáticamente desde esos accesos.
+
+Verificación: Chromium en móvil y escritorio, 14 vistas/secciones a 360/390/768/1440 px, indicadores accionables, controles de aviso, rechazo cancelable, parte guiado y borrador tras recarga. Cinco circuitos completos, concurrencia de trabajadores, mapas/WhatsApp, fotos, firma o justificación, impresión y descarga de partes. `npm run build` correcto. Sin cambios en máquinas de estado, permisos, plazos, precios, alcance, automatizaciones ni dependencias (`demo.ts`, `store.ts`, `scenarios.ts`, `field.ts` y `planning.ts` intactos).
+
 ## Revisión con Impeccable · 12 de diciembre de 2026
 
 **Revisión validada y publicación autorizada por el usuario.** Entrega mediante la rama `main` del repositorio dedicado y su despliegue conectado en Netlify. Se conserva la portada anterior.
