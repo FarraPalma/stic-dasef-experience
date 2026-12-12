@@ -1,5 +1,20 @@
 # Estado
 
+## Control de furgonetas · 12 de diciembre de 2026
+
+Ampliación solicitada por el usuario sobre las interfaces simplificadas. Publicación mediante GitHub y Netlify con la configuración existente.
+
+- Nueva sección «Flota» en oficina y dirección: vista de todas las furgonetas, matrícula, trabajador asignado, kilometraje, último repostaje y avisos. Alta y edición de vehículos sin borrar históricos. Matrícula y asignación únicas; vehículos sin asignar permitidos. Ficha con modelo, combustible, año, bastidor opcional, ITV, seguro, estado informativo y observaciones.
+- «Vehículo» del trabajador muestra únicamente su furgoneta, prioriza «Registrar repostaje» y conserva el mapa autorizado en un desplegable. Repostajes con fecha/hora, cuentakilómetros, litros, €/l, importe automático y gasolinera/localidad. Identidad de vehículo y actor automática. Guardado y confirmación explícitos.
+- Taller: revisiones, aceite, reparaciones, neumáticos e ITV con fecha, km, coste, taller y trabajo realizado. Revisión y aceite tienen intervalos independientes configurables, inicialmente 30.000 km como ejemplo solicitado. Un arreglo no reinicia la revisión. El aceite solo se reinicia si se registra su cambio. Sin último mantenimiento no se inventa el siguiente; el usuario registra la última intervención conocida.
+- Avisos preventivos por km (margen editable), mantenimiento pendiente y vencimientos de ITV/seguro. No hay mensajes externos automáticos. Registrar una ITV no cambia por sí solo su fecha de validez: se actualiza en la ficha. El estado de taller es informativo y no altera asignaciones de trabajos.
+- Historial completo de combustible/taller, gastos registrados, kilómetros desde lectura inicial y consumo estimado entre llenados completos, incluyendo parciales intermedios. Descarga CSV de toda la flota o del vehículo autorizado. Presentación comercial conectada a los registros de flota, con acceso directo a la demostración.
+- Almacenamiento separado `stic-dasef-fleet-v1`, persistente en el navegador, sincronizado entre pestañas y serializado con Web Locks. No afecta al estado de avisos; reiniciar los avisos conserva la flota. Datos iniciales ficticios. Validación cronológica de kilometraje, fechas no futuras y valores de combustible. Un fallo de guardado conserva el formulario y permite reintentar.
+
+Verificación: siete pruebas de cálculo/validación (`node --experimental-strip-types --test tests/fleet-model.test.ts`); Chromium a 360/390/768/1440 px, inspección visual de flota, ficha, repostaje, históricos, mapa y presentación. Repostaje → aviso → taller → nuevo vencimiento; sincronización entre oficina, trabajador y dirección; persistencia, alta/edición, CSV limitado al vehículo, lecturas inválidas y fallo de almacenamiento. Cinco circuitos de avisos completos, concurrencia de trabajadores, fotos, firma, impresión y descarga conservados. `npm run build` correcto. Sin dependencias nuevas ni cambios en máquinas de estado, permisos, plazos, precios o automatizaciones de avisos.
+
+Límites: sigue siendo una demostración local, sin base de datos compartida entre dispositivos, roles reales ni telemetría. Intervalos y fechas deben ajustarse a cada vehículo; los avisos dependen del último cuentakilómetros registrado. No se estiman kilómetros a partir del mapa ni se generan tiempos reales para registros de demostración.
+
 ## Simplificación con Impeccable distill · 12 de diciembre de 2026
 
 Entrega autorizada para GitHub y Netlify con la configuración existente. Se conservan la portada y la presentación comercial.

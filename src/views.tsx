@@ -15,6 +15,7 @@ import {
 } from './scenarios'
 import { caseAction, dispatch, useClock, useDemo } from './store'
 import { SectionNav, TaskDashboard, useSection } from './tasks'
+import { FleetPanel } from './fleet'
 
 function PageTitle({ title, detail, action }: { title: string; detail: string; action?: ReactNode }) {
   return <div className="view-title"><div><h1>{title}</h1><p>{detail}</p></div>{action}</div>
@@ -306,12 +307,12 @@ export function Office() {
   const details = useRef<HTMLElement>(null)
   const query = new URLSearchParams(location.search).get('aviso')
   const [detailOpen, setDetailOpen] = useState(Boolean(query && query in notices))
-  const [section, setSection] = useSection('pendientes', ['pendientes', 'mapa', 'agenda', 'ajustes'])
+  const [section, setSection] = useSection('pendientes', ['pendientes', 'mapa', 'agenda', 'flota', 'ajustes'])
   useEffect(() => { if (query && query in notices) dispatch({ type: 'select', notice: query as NoticeType }) }, [query])
   function openNotice() { setDetailOpen(true); requestAnimationFrame(() => details.current?.scrollIntoView({ block: 'start' })) }
   return <main className="shell workspace distilled-office">
     <PageTitle title="Oficina" detail="Lo que necesita atención, primero." />
-    <SectionNav label="Secciones de oficina" value={section} change={setSection} items={[{id:'pendientes',label:'Pendientes'},{id:'mapa',label:'Mapa'},{id:'agenda',label:'Agenda'},{id:'ajustes',label:'Más opciones'}]} />
+    <SectionNav label="Secciones de oficina" value={section} change={setSection} items={[{id:'pendientes',label:'Pendientes'},{id:'mapa',label:'Mapa'},{id:'agenda',label:'Agenda'},{id:'flota',label:'Flota'},{id:'ajustes',label:'Más opciones'}]} />
     <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se reiniciarán los cinco avisos y sus relojes en este navegador.</p><div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div></form></dialog>
     <div className="task-pane" hidden={section !== 'pendientes'}>
       {detailOpen && <button className="text-link back-to-tasks" onClick={() => setDetailOpen(false)}>Volver a pendientes</button>}
@@ -338,6 +339,7 @@ export function Office() {
       </div>
     </div>
     <div className="task-pane" hidden={section !== 'mapa'}><LiveMap /></div>
+    <div className="task-pane" hidden={section !== 'flota'}><FleetPanel /></div>
     <section className="task-pane panel side-panel office-agenda" id="office-agenda" hidden={section !== 'agenda'}><h2>Agenda operativa</h2><Agenda workspace={workspace} /></section>
     <section className="task-pane panel side-panel" hidden={section !== 'ajustes'}><h2>Más opciones</h2><details className="secondary-details"><summary>Calendario y configuración de guardias</summary><GuardConfig settings={workspace.guard} state={workspace.cases.guard} /></details><p><a className="text-link" href="/demo/direccion?seccion=historico">Histórico, partes y estadísticas <ArrowRight size={16} /></a></p><button className="btn btn-light" onClick={() => reset.current?.showModal()}><RotateCcw size={17} /> Reiniciar demo</button></section>
   </main>
@@ -476,7 +478,7 @@ export function Worker() {
     <div className="task-pane" hidden={section !== 'inicio'}>{nextJob ? <section className="panel claim-panel next-job"><h2 className="task-section-label">Siguiente trabajo</h2><WorkerJob state={nextJob} worker={selected} workspace={workspace} now={now} compact openWork={() => openWork(nextJob.type)} /></section> : <section className="worker-empty"><h2>No tienes trabajos pendientes</h2><p>Puedes consultar los avisos disponibles.</p><button className="btn btn-primary" onClick={() => setSection('disponibles')}>Ver disponibles</button></section>}{available.some(state => state.type === 'urgent') && <button className="important-notice" onClick={() => {setAvailableType('urgent');setSection('disponibles')}}><BellRing size={20} /><span><strong>Hay un aviso urgente disponible</strong><small>Ver el aviso y comprobar si puedes atenderlo.</small></span><ArrowRight size={18} /></button>}</div>
     <div className="task-pane" hidden={section !== 'trabajos'}><div className="work-picker" aria-label="Mis trabajos" hidden={jobs.length < 2}>{jobs.map(state => <button key={state.type} aria-pressed={job?.type === state.type} onClick={() => openWork(state.type)}><span>{notices[state.type].customer} · {notices[state.type].id}</span><strong>{notices[state.type].title}</strong><small>{labels[state.phase]}</small></button>)}</div>{job ? <section className="panel claim-panel"><WorkerJob key={job.type} state={job} worker={selected} workspace={workspace} now={now} /></section> : <p className="task-empty">No tienes intervenciones asignadas.</p>}<details className="secondary-details" id="worker-agenda"><summary>Consultar mi agenda</summary><Agenda workspace={workspace} worker={selected} /></details></div>
     <section className="task-pane" hidden={section !== 'disponibles'} aria-label="Siniestros disponibles"><p className="muted">Solo avisos que puedes atender. Los urgentes aparecen primero.</p><div className="work-picker" hidden={available.length < 2}>{available.map(state => <button key={state.type} aria-pressed={chosen?.type === state.type} onClick={() => setAvailableType(state.type)}><span className={'notice-tag notice-' + state.type}>{noticeTypes[state.type]}</span><strong>{notices[state.type].title}</strong><small>{notices[state.type].id}</small></button>)}</div>{chosen ? <article className={'field-job panel side-panel notice-' + chosen.type}><TypeTag type={chosen.type} /><h2>{notices[chosen.type].title}</h2><p>{notices[chosen.type].address} · {chosen.duration} min</p><p className="muted">{approach(workspace, chosen, selected, now).km} km · Trayecto estimado {approach(workspace, chosen, selected, now).eta} min</p><Deadline state={chosen} workspace={workspace} now={now} /><button className="btn btn-primary worker-action" onClick={() => {dispatch({type:'select',notice:chosen.type});caseAction(chosen.type, {type:'claim', actor:selected});setJobType(chosen.type);setSection('trabajos')}}>Coger aviso {notices[chosen.type].id}</button></article> : <p className="task-empty">No hay avisos compatibles disponibles.</p>}</section>
-    <div className="task-pane" hidden={section !== 'vehiculo'}><p className="muted">Tu posición y recorrido de demostración.</p><LiveMap worker={selected} /></div>
+    <div className="task-pane" hidden={section !== 'vehiculo'}><FleetPanel worker={selected} /><details className="worker-vehicle-map"><summary>Ver mi mapa y recorrido</summary><LiveMap worker={selected} /></details></div>
     <nav className="worker-tabs" aria-label="Navegación de la jornada">{[{id:'inicio',label:'Inicio',Icon:Smartphone},{id:'trabajos',label:'Trabajos',Icon:ClipboardList},{id:'disponibles',label:'Disponibles',Icon:BellRing},{id:'vehiculo',label:'Vehículo',Icon:MapPin}].map(({id,label,Icon}) => <button key={id} type="button" aria-pressed={section === id} onClick={() => setSection(id)}><Icon size={20} />{label}</button>)}</nav>
   </main>
 }

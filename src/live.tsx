@@ -1,4 +1,5 @@
 import { Fragment, useState } from 'react'
+import { FleetPanel, FleetMapLabel } from './fleet'
 import { ArrowRight, MapPin, Truck } from 'lucide-react'
 import { labels } from './demo'
 import { approach, availability, canClaim, canSeeJob, workerPosition, workerStatus } from './field'
@@ -97,18 +98,20 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
       </article>)}
       <a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención <ArrowRight size={16} /></a>
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
-    <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => { const status = workerStatus(workspace, person.id, now); return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small>{status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span> })}</div>
+    <p><a className="text-link" href={worker ? "/demo/trabajador?seccion=vehiculo&trabajador=" + worker : "/demo/oficina?seccion=flota"}>Repostajes y mantenimiento <ArrowRight size={16} /></a></p>
+    <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => { const status = workerStatus(workspace, person.id, now); return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span> })}</div>
   </section>
 }
 
 export function Direction() {
   const workspace = useDemo()
   const cases = Object.values(workspace.cases)
-  const [section, setSection] = useSection('pendientes', ['pendientes', 'mapa', 'historico', 'ajustes'])
+  const [section, setSection] = useSection('pendientes', ['pendientes', 'mapa', 'flota', 'historico', 'ajustes'])
   return <main className="shell workspace direction-workspace"><div className="view-title"><div><h1>Dirección</h1><p>Revisa lo pendiente y abre el aviso para resolverlo.</p></div></div>
-    <SectionNav label="Secciones de dirección" value={section} change={setSection} items={[{id:'pendientes',label:'Pendientes'},{id:'mapa',label:'Mapa'},{id:'historico',label:'Histórico'},{id:'ajustes',label:'Ajustes'}]} />
+    <SectionNav label="Secciones de dirección" value={section} change={setSection} items={[{id:'pendientes',label:'Pendientes'},{id:'mapa',label:'Mapa'},{id:'flota',label:'Flota'},{id:'historico',label:'Histórico'},{id:'ajustes',label:'Ajustes'}]} />
     <div className="task-pane" hidden={section !== 'pendientes'}><TaskDashboard /></div>
     <div className="task-pane" hidden={section !== 'mapa'}><LiveMap /></div>
+    <div className="task-pane" hidden={section !== 'flota'}><FleetPanel /></div>
     <section className="panel side-panel direction-summary task-pane" hidden={section !== 'ajustes'}><h2>Resumen de guardias</h2>
       <p>Envío simulado fuera del turno nocturno · {time(workspace.guard.summaryAt)}.</p>
       <label>Horario de envío<input aria-label="Horario de envío del resumen" type="time" value={time(workspace.guard.summaryAt)} onChange={event => {

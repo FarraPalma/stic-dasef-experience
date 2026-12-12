@@ -1,19 +1,17 @@
 import { useEffect, useState } from 'react'
 import { ArrowLeft, ArrowRight, Check, MapPin, Maximize, MessageCircle, Phone } from 'lucide-react'
 import { labels, remainingText, deadline } from './demo'
-import { workerPosition } from './field'
-import { OperationsOverview, RoutePreview } from './live'
+import { OperationsOverview } from './live'
+import { FleetPresentation } from './fleet'
 import { calendar } from './planning'
 import { notices, time, workerName, workers } from './scenarios'
 import { presentationSettings, sceneKinds, slides, type SceneKind } from './slides'
 import { useClock, useDemo } from './store'
-import { useVisualTime } from './useVisualTime'
 import './presentation.css'
 
 function SceneVisual({ kind }: { kind: SceneKind }) {
   const workspace = useDemo()
   const now = useClock()
-  const visualNow = useVisualTime(workspace, now)
   const state = workspace.cases[workspace.active]
   const notice = notices[state.type]
   if (kind === 'cover' || kind === 'closing' || kind === 'reserved') return null
@@ -26,7 +24,7 @@ function SceneVisual({ kind }: { kind: SceneKind }) {
   </div>
   if (kind === 'priority') return <div className="scene-priorities"><div><strong>4<span> h</span></strong><h2>Urgencia</h2><p>Atención desde recepción.<br />Criterio provisional.</p></div><div><strong>3<span> h</span></strong><h2>Guardia</h2><p>Plazo de llegada.<br />Escalado excepcional.</p></div></div>
   if (kind === 'direction') return <OperationsOverview compact />
-  if (kind === 'fleet') return <div className="scene-route"><RoutePreview from={workerPosition(workspace, workers[0].id, visualNow)} to={notice.location} /><p><MapPin size={18} /> {notice.address}<span>Recorrido simulado</span></p></div>
+  if (kind === 'fleet') return <FleetPresentation />
   if (kind === 'call') return <div className="scene-call-art"><Phone size={38} /><strong>{notice.phone}</strong><p>{notice.customer}</p><span>Llamada simulada desde oficina</span></div>
   if (kind === 'conversation') return <div className="scene-conversation-art" aria-label="Coordinación de la visita"><div><strong>Cliente</strong><p>Concierta su cita por WhatsApp.</p></div><div><strong>Oficina</strong><p>Revisa y aprueba la propuesta.</p><Check size={20} /></div><div><strong>Trabajador</strong><p>Recibe mapa, dirección y plazos.</p></div><span>La salida se comunica al iniciar el desplazamiento.</span></div>
   if (kind === 'worker') {
