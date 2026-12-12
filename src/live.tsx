@@ -45,7 +45,7 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
     .sort((a, b) => Number(b.available) - Number(a.available) || a.eta - b.eta) : []
   const agenda = calendar(workspace)
   function select(notice: NoticeType) { setSelected(notice); dispatch({ type: 'select', notice }) }
-  return <section className="panel side-panel live-panel">
+  return <section id="mapa-operativo" className="panel side-panel live-panel" aria-label="DASEF Live">
     <div className="panel-heading"><MapPin /><div><h2>DASEF Live</h2><p>Flota y recorridos simulados · Última actualización {dateTime(now)}</p></div></div>
     <div className="inbox-filters">
       <label>Tipo<select aria-label="Tipo en mapa" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
@@ -100,9 +100,9 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
 export function Direction() {
   const workspace = useDemo()
   const cases = Object.values(workspace.cases)
-  return <main className="shell workspace"><div className="view-title"><div><p className="eyebrow">Dirección / Operaciones</p><h1>Panel de dirección</h1><p>{cases.length} avisos · {cases.filter(state => state.phase === 'finished').length} cerrados · {cases.filter(state => state.phase === 'review').length} propuestas pendientes</p></div></div>
+  return <main className="shell workspace"><div className="view-title"><div><h1>Panel de dirección</h1><p>{cases.length} avisos · {cases.filter(state => state.phase === 'finished').length} cerrados · {cases.filter(state => state.phase === 'review').length} propuestas pendientes</p></div></div>
     <LiveMap />
-    <section className="panel side-panel"><h2>Resumen de guardias</h2>
+    <section className="panel side-panel direction-summary"><h2>Resumen de guardias</h2>
       <p>Envío simulado fuera del turno nocturno · {time(workspace.guard.summaryAt)}.</p>
       <label>Horario de envío<input aria-label="Horario de envío del resumen" type="time" value={time(workspace.guard.summaryAt)} onChange={event => {
         const [h, m] = event.target.value.split(':').map(Number)
@@ -118,4 +118,4 @@ export function Direction() {
     </div>)}</section>
   </main>
 }
-export function LivePage() { return <main className="shell workspace"><LiveMap /></main> }
+export function LivePage() { return <main className="shell workspace"><div className="view-title"><div><h1>Mapa operativo</h1><p>Consulta la flota, compara recorridos y asigna los avisos.</p></div><a className="btn btn-light" href="/demo/oficina">Ir a oficina <ArrowRight size={17} /></a></div><LiveMap /></main> }

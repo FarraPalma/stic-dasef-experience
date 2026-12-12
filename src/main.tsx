@@ -2,7 +2,7 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, LayoutDashboard, Maximize, Menu,
-  MessageCircle, Smartphone, X,
+  MapPin, MessageCircle, Smartphone, X,
 } from 'lucide-react'
 import { Direction, LivePage } from './live'
 import { Office, WhatsApp, Worker } from './views'
@@ -24,11 +24,21 @@ function Brand() {
 
 function Header({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
-  const links = [{ href: '/', name: 'Inicio' }, { href: '/presentacion', name: 'Presentación' }, ...demoLinks, { href: '/demo/direccion', name: 'Dirección' }]
+  const links = [{ href: '/', name: 'Inicio' }, { href: '/presentacion', name: 'Presentación' }, ...demoLinks, { href: '/demo/direccion', name: 'Dirección' }, { href: '/live', name: 'DASEF Live' }]
+  useEffect(() => {
+    function dismiss(event: KeyboardEvent) {
+      if (event.key === 'Escape' && open) {
+        setOpen(false)
+        document.querySelector<HTMLButtonElement>('.menu-toggle')?.focus()
+      }
+    }
+    window.addEventListener('keydown', dismiss)
+    return () => window.removeEventListener('keydown', dismiss)
+  }, [open])
   return <header className="topbar"><div className="shell header-layout">
     <Brand />
-    <button className="icon-btn menu-toggle" type="button" aria-expanded={open} aria-label={open ? 'Cerrar navegación' : 'Abrir navegación'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
-    <nav className={open ? 'topnav open' : 'topnav'} aria-label="Navegación principal">
+    <button className="icon-btn menu-toggle" type="button" aria-controls="main-navigation" aria-expanded={open} aria-label={open ? 'Cerrar navegación' : 'Abrir navegación'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
+    <nav id="main-navigation" className={open ? 'topnav open' : 'topnav'} aria-label="Navegación principal">
       {links.map(({ href, name }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setOpen(false)}>{name}</a>)}
     </nav>
     <span className="header-demo"><i /> Demostración</span>
@@ -39,7 +49,6 @@ function Home() {
   return <main className="shell home">
     <section className="hero">
       <div className="hero-content">
-        <p className="eyebrow"><span /> Experiencia comercial · Grupo DASEF</p>
         <h1>Del aviso a la<br className="wide-break" /> intervención.</h1>
         <p className="hero-copy">Una plataforma para coordinar a oficina, trabajadores y clientes, con WhatsApp como canal de comunicación.</p>
         <div className="flex flex-wrap gap-3">
@@ -47,10 +56,10 @@ function Home() {
           <a className="btn btn-ghost" href="/demo/oficina">Ir a la demo <ArrowDownRight size={17} /></a>
         </div>
       </div>
-      <div className="hero-image" aria-hidden="true"><div className="image-corner" /></div>
+      <div className="hero-image"><div className="hero-caption"><span>STIC para Grupo DASEF</span><strong>Una operación conectada.</strong><span>Oficina <ArrowRight size={14} /> Trabajador <ArrowRight size={14} /> Cliente</span></div></div>
     </section>
     <section className="home-demo" aria-labelledby="demo-heading">
-      <div className="section-lead"><div><p className="eyebrow">Demostración interactiva</p><h2 id="demo-heading">Cinco avisos, tres vistas</h2></div><p>El estado de cada aviso se comparte entre las tres vistas.</p></div>
+      <div className="section-lead"><div><h2 id="demo-heading">Cinco avisos, tres vistas</h2><p>El estado de cada aviso se comparte entre las tres vistas.</p></div><a className="text-link" href="/live"><MapPin size={17} /> Ver flota y recorridos <ArrowRight size={16} /></a></div>
       <div className="home-grid">{demoLinks.map(({ href, title, description, icon: Icon }) =>
         <a className="home-card" key={href} href={href}><span className="tile-icon"><Icon size={22} /></span><span><strong>{title}</strong><small>{description}</small></span><ArrowRight className="card-arrow" size={18} /></a>
       )}</div>
@@ -101,11 +110,10 @@ function Presentation() {
     }
   }
   return <main className="shell presentation">
-    <div className="presentation-head"><span>{presentationSettings.title}</span><button className="btn btn-light" onClick={fullscreen}><Maximize size={17} /> {isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
+    <div className="presentation-head"><div><span>{presentationSettings.title}</span><p className="presentation-topic">{index + 1} / {slides.length} · {slide.title}</p></div><button className="btn btn-light" onClick={fullscreen}><Maximize size={17} /> {isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
     {fullscreenError && <p role="status">Usa la opción de pantalla completa de tu navegador.</p>}
     <section className={'slide ' + (index === 0 ? 'slide-cover' : '')} aria-label={slide.title} aria-live="polite">
       <div className="slide-content" key={index}>
-        <p className="eyebrow"><span /> {slide.title}</p>
         <h1>{slide.headline}</h1>
         <p>{slide.body}</p>
         {slide.points && <ul>{slide.points.map(point => <li key={point}>{point}</li>)}</ul>}
@@ -113,7 +121,7 @@ function Presentation() {
       </div>
       <div className="slide-art" aria-hidden="true" key={'art-' + index}><slide.icon strokeWidth={0.75} /></div>
     </section>
-    <div className="slide-progress" role="progressbar" aria-label="Progreso de la presentación" aria-valuenow={index + 1} aria-valuemax={slides.length}><span style={{ width: (index + 1) / slides.length * 100 + '%' }} /></div>
+    <div className="slide-progress" role="progressbar" aria-label="Progreso de la presentación" aria-valuemin={1} aria-valuenow={index + 1} aria-valuemax={slides.length}><span style={{ width: (index + 1) / slides.length * 100 + '%' }} /></div>
     <div className="presentation-controls">
       <button className="icon-btn" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Diapositiva anterior"><ArrowLeft /></button>
       <select aria-label="Ir a diapositiva" value={index} onChange={event => go(Number(event.target.value))}>{slides.map((item, i) => <option key={item.title} value={i}>{i + 1} / {slides.length} · {item.title}</option>)}</select>
@@ -125,8 +133,8 @@ function Presentation() {
 function Placeholder({ path }: { path: keyof typeof pendingViews }) {
   const view = pendingViews[path]
   return <main className="shell"><div className="placeholder panel">
-    <span className="tile-icon"><view.icon /></span><p className="eyebrow">Próxima entrega</p>
-    <h1>{view.title}</h1><p>{view.description}</p><a className="btn btn-primary" href="/demo/oficina">Ir a la demostración <ArrowRight size={17} /></a>
+    <span className="tile-icon"><view.icon /></span>
+    <h1>{view.title}</h1><p>Próxima entrega · {view.description}</p><a className="btn btn-primary" href="/demo/oficina">Ir a la demostración <ArrowRight size={17} /></a>
   </div></main>
 }
 
@@ -166,10 +174,11 @@ function App() {
     window.scrollTo(0, 0)
   }
   return <div onClick={navigate} className="app">
+    <a className="skip-link" href="#contenido">Saltar al contenido</a>
     <Header path={path} />
     {storageError && <p className="shell error" role="alert">No se pudo guardar el último cambio en este navegador. Descarga el parte antes de recargar la página.</p>}
-    <div className="app-main" key={url}>{viewFor(path)}</div>
-    <footer className="shell footer"><span>STIC DASEF Experience</span><nav aria-label="Rutas futuras"><a href="/stic">Presentadores</a><a href="/live">DASEF Live</a></nav></footer>
+    <div className="app-main" id="contenido" tabIndex={-1} key={url}>{viewFor(path)}</div>
+    <footer className="shell footer"><span>STIC DASEF Experience <span className="footer-note">· Datos ficticios y operativa simulada</span></span><nav aria-label="Más accesos"><a href="/stic">Presentadores</a><a href="/live">DASEF Live</a></nav></footer>
   </div>
 }
 

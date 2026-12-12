@@ -15,8 +15,8 @@ import {
 } from './scenarios'
 import { caseAction, dispatch, useClock, useDemo } from './store'
 
-function PageTitle({ tag, title, detail, action }: { tag: string; title: string; detail: string; action?: ReactNode }) {
-  return <div className="view-title"><div><p className="eyebrow">{tag}</p><h1>{title}</h1><p>{detail}</p></div>{action}</div>
+function PageTitle({ title, detail, action }: { title: string; detail: string; action?: ReactNode }) {
+  return <div className="view-title"><div><h1>{title}</h1><p>{detail}</p></div>{action}</div>
 }
 
 function Status({ state }: { state: Demo }) {
@@ -324,10 +324,9 @@ export function Office() {
   const reset = useRef<HTMLDialogElement>(null)
   const details = useRef<HTMLElement>(null)
   return <main className="shell workspace">
-    <PageTitle tag="Oficina / Operaciones" title="Centro de operaciones" detail="Gestiona los avisos desde la entrada hasta el cierre."
-      action={<button className="btn btn-light" onClick={() => reset.current?.showModal()}><RotateCcw size={17} /> Reiniciar demo</button>} />
+    <PageTitle title="Centro de operaciones" detail="Gestiona los avisos desde la entrada hasta el cierre."
+      action={<div className="actions"><a className="btn btn-light" href="#mapa-operativo"><MapPin size={17} /> Ver mapa</a><button className="btn btn-light" onClick={() => reset.current?.showModal()}><RotateCcw size={17} /> Reiniciar demo</button></div>} />
     <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se reiniciarán los cinco avisos y sus relojes en este navegador.</p><div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div></form></dialog>
-    <LiveMap />
     <Inbox workspace={workspace} now={now} onSelect={() => details.current?.scrollIntoView({ block: 'nearest' })} />
     <div className="office-grid">
       <section ref={details} className={'panel claim-panel notice-panel notice-' + state.type} aria-labelledby="claim-heading">
@@ -336,8 +335,8 @@ export function Office() {
         <Deadline state={state} workspace={workspace} now={now} />
         <ClaimDetails type={state.type} /><p className="claim-description">{notice.description}</p>
         {state.type === 'direct' && <details className="direct-history"><summary>Historial de cliente propio</summary><ul>{directHistory.map(item => <li key={item}>{item}</li>)}{state.phase === 'finished' && <li>{notice.id} · {notice.title} · Finalizado</li>}</ul></details>}
-        <Timings state={state} /><Report state={state} />
         <OfficeActions key={state.type + state.phase} state={state} workspace={workspace} now={now} />
+        <Timings state={state} /><Report state={state} />
         {state.type === 'guard' && state.report && !state.summarySentAt && <p className="inline-notice">Resumen para dirección programado para {new Date(state.summaryDueAt!).toLocaleString('es-ES')}.</p>}
         {state.type === 'guard' && state.phase === 'finished' && state.messages.some(message => message.from === 'manager') &&
           <section className="notice-history"><h3>Resumen enviado al responsable</h3>
@@ -349,6 +348,7 @@ export function Office() {
       <Progress state={state} />
       <section className="panel side-panel office-agenda"><div className="panel-heading"><CalendarDays size={21} /><div><h2>Agenda operativa</h2><p>Intervenciones y recorridos · diciembre de 2026</p></div></div><Agenda workspace={workspace} /></section>
     </div>
+    <LiveMap />
   </main>
 }
 
@@ -422,7 +422,7 @@ export function WhatsApp() {
   const slot = state.appointment ?? state.offer
   const priority = isPriority(state.type)
   return <main className="shell workspace">
-    <PageTitle tag="Comunicación / Simulador" title="WhatsApp" detail="Sigue el contacto con el cliente y las notificaciones al trabajador." action={<Status state={state} />} />
+    <PageTitle title="WhatsApp" detail="Sigue el contacto con el cliente y las notificaciones al trabajador." action={<Status state={state} />} />
     <NoticePicker type={state.type} />
     <div className="office-grid message-grid">
       <Conversation key={state.type} state={state} />
@@ -473,11 +473,17 @@ export function Worker() {
   const jobs = Object.values(workspace.cases).filter(state => canSeeJob(state, selected))
     .sort((a, b) => Number(a.type !== active.type) - Number(b.type !== active.type))
   return <main className="shell workspace">
-    <PageTitle tag="Equipo de campo / Agenda" title="App del trabajador" detail="Consulta tu jornada y registra el avance de las visitas."
-      action={<div className="worker-select"><UserRound size={17} /><label className="sr-only" htmlFor="field-worker">Trabajador</label><select id="field-worker" value={selected} onChange={event => setSelected(event.target.value as WorkerId)}>{workers.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></div>} />
-    <LiveMap worker={selected} />
+    <PageTitle title="App del trabajador" detail="Consulta tu jornada y registra el avance de las visitas."
+      action={<div className="worker-select"><a className="btn btn-light" href="#mapa-operativo"><MapPin size={17} /> Ver mapa</a><UserRound size={17} /><label className="sr-only" htmlFor="field-worker">Trabajador</label><select id="field-worker" value={selected} onChange={event => setSelected(event.target.value as WorkerId)}>{workers.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></div>} />
+    <div className="office-grid worker-grid">
+      <section className="panel claim-panel"><div className="panel-top"><span className="eyebrow"><Smartphone size={16} /> Intervenciones y alertas</span></div>
+        <div className="field-list">{jobs.map(state => <WorkerJob key={state.type} state={state} worker={selected} workspace={workspace} now={now} />)}</div>
+        {!jobs.length && <div className="worker-empty"><CalendarDays size={34} /><h2>Sin nuevas intervenciones</h2><p>Las visitas aparecerán cuando oficina confirme la asignación para {workerName(selected)}.</p></div>}
+      </section>
+      <section className="panel side-panel"><div className="panel-heading"><CalendarDays size={22} /><div><h2>Mi agenda</h2><p>Diciembre de 2026</p></div></div><Agenda workspace={workspace} worker={selected} /></section>
+    </div>
     <section className="panel side-panel notice-inbox" aria-label="Siniestros disponibles"><h2>Siniestros disponibles</h2>
-      <div className="field-list">{Object.values(workspace.cases).filter(state => canClaim(workspace, state, selected, now)).map(state => {
+      <div className="field-list">{!Object.values(workspace.cases).some(state => canClaim(workspace, state, selected, now)) && <p className="muted">No hay siniestros compatibles disponibles. Consulta tus intervenciones y tu agenda.</p>}{Object.values(workspace.cases).filter(state => canClaim(workspace, state, selected, now)).map(state => {
         const trip = approach(workspace, state, selected, now)
         return <article className={'field-job notice-' + state.type} key={state.type}><TypeTag type={state.type} />
           <h3>{notices[state.type].title}</h3><p>{notices[state.type].address} · {state.duration} min · {trip.km} km · Trayecto estimado {trip.eta} min</p>
@@ -486,12 +492,6 @@ export function Worker() {
         </article>
       })}</div>
     </section>
-    <div className="office-grid worker-grid">
-      <section className="panel claim-panel"><div className="panel-top"><span className="eyebrow"><Smartphone size={16} /> Intervenciones y alertas</span></div>
-        <div className="field-list">{jobs.map(state => <WorkerJob key={state.type} state={state} worker={selected} workspace={workspace} now={now} />)}</div>
-        {!jobs.length && <div className="worker-empty"><CalendarDays size={34} /><h2>Sin nuevas intervenciones</h2><p>Las visitas aparecerán cuando oficina confirme la asignación para {workerName(selected)}.</p></div>}
-      </section>
-      <section className="panel side-panel"><div className="panel-heading"><CalendarDays size={22} /><div><h2>Mi agenda</h2><p>Diciembre de 2026</p></div></div><Agenda workspace={workspace} worker={selected} /></section>
-    </div>
+    <LiveMap worker={selected} />
   </main>
 }
