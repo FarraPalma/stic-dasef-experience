@@ -9,7 +9,7 @@ import { pendingViews, presentationSettings, slides } from './slides'
 import './styles.css'
 
 const demoLinks = [
-  { href: '/demo/oficina', name: 'Oficina', title: 'Centro de operaciones', description: 'Recibe el siniestro y aprueba la cita.', icon: LayoutDashboard },
+  { href: '/demo/oficina', name: 'Oficina', title: 'Centro de operaciones', description: 'Gestiona avisos, citas y asignaciones.', icon: LayoutDashboard },
   { href: '/demo/trabajador', name: 'Trabajador', title: 'App del trabajador', description: 'Consulta la agenda y actualiza la intervención.', icon: Smartphone },
   { href: '/demo/whatsapp', name: 'WhatsApp', title: 'Simulador WhatsApp', description: 'Coordina la visita con el cliente.', icon: MessageCircle },
 ]
@@ -49,7 +49,7 @@ function Home() {
       <div className="hero-image" aria-hidden="true"><div className="image-corner" /></div>
     </section>
     <section className="home-demo" aria-labelledby="demo-heading">
-      <div className="section-lead"><div><p className="eyebrow">Demostración interactiva</p><h2 id="demo-heading">Un siniestro, tres vistas</h2></div><p>El expediente se actualiza al cambiar de vista.</p></div>
+      <div className="section-lead"><div><p className="eyebrow">Demostración interactiva</p><h2 id="demo-heading">Cinco avisos, tres vistas</h2></div><p>El estado de cada aviso se comparte entre las tres vistas.</p></div>
       <div className="home-grid">{demoLinks.map(({ href, title, description, icon: Icon }) =>
         <a className="home-card" key={href} href={href}><span className="tile-icon"><Icon size={22} /></span><span><strong>{title}</strong><small>{description}</small></span><ArrowRight className="card-arrow" size={18} /></a>
       )}</div>

@@ -3,156 +3,330 @@ import {
   ArrowRight, BellRing, CalendarDays, Check, CheckCheck, ChevronRight, CircleCheck, Clock3, ClipboardList, Droplets,
   MapPin, MessageCircle, Minus, Phone, Plus, RotateCcw, Send, Shield, Smartphone, UserRound, X,
 } from 'lucide-react'
-import { claim, days, durations, free, labels, nextWorkerStep, slotText, suggested, time, workerName, workers, type Demo, type Slot } from './demo'
-import { dispatch, useDemo } from './store'
+import { deadline, labels, nextStep, remainingText, serviceRisk, suggested, virtualClock, type Action, type Demo, type Phase, type Workspace } from './demo'
+import { calendar, free, planValid, routeLeg, simTime, startOf } from './planning'
+import {
+  dayMinutes, days, directHistory, durations, guardRoster, isPriority, notices, noticeTypes, priorities, shift, slotText, time, workerName, workers,
+  type GuardSettings, type NoticeType, type Slot, type WorkerId,
+} from './scenarios'
+import { caseAction, dispatch, useClock, useDemo } from './store'
 
 function PageTitle({ tag, title, detail, action }: { tag: string; title: string; detail: string; action?: ReactNode }) {
   return <div className="view-title"><div><p className="eyebrow">{tag}</p><h1>{title}</h1><p>{detail}</p></div>{action}</div>
 }
 
-function Status({ phase }: { phase: Demo['phase'] }) {
-  return <span className={'status status-' + phase}><i />{labels[phase]}</span>
+function Status({ state }: { state: Demo }) {
+  const title = state.phase === 'confirmed' && isPriority(state.type) ? 'Asignación aprobada' : labels[state.phase]
+  return <span className={'status status-' + state.phase}><i />{title}</span>
 }
 
-function ClaimDetails() {
+function TypeTag({ type }: { type: NoticeType }) {
+  return <span className={'notice-tag notice-' + type}>{noticeTypes[type]}</span>
+}
+
+function ClaimDetails({ type }: { type: NoticeType }) {
+  const notice = notices[type]
   return <dl className="claim-details">
-    <div><dt><Shield /> Origen</dt><dd>{claim.insurer}</dd></div>
-    <div><dt><UserRound /> Cliente</dt><dd>{claim.customer}</dd></div>
-    <div><dt><MapPin /> Dirección</dt><dd>{claim.address} · {claim.area}</dd></div>
-    <div><dt><Phone /> Teléfono</dt><dd>{claim.phone}</dd></div>
+    <div><dt><Shield /> Procedencia</dt><dd>{notice.origin}</dd></div>
+    <div><dt><UserRound /> Cliente</dt><dd>{notice.customer}</dd></div>
+    <div><dt><MapPin /> Dirección</dt><dd>{notice.address} · {notice.area}</dd></div>
+    <div><dt><Phone /> Teléfono</dt><dd>{notice.phone}</dd></div>
   </dl>
 }
 
-function Appointment({ slot }: { slot: Slot }) {
+function Appointment({ slot, arrival }: { slot: Slot; arrival?: boolean }) {
   return <dl className="appointment">
-    <div><dt><CalendarDays /> Fecha y franja</dt><dd>{slotText(slot)}</dd></div>
+    <div><dt><CalendarDays /> {arrival ? 'Llegada prevista · hora simulada' : 'Fecha y franja'}</dt><dd>{arrival ? days[slot.day].short + ' · ' + time(slot.start) : slotText(slot)}</dd></div>
     <div><dt><UserRound /> Trabajador</dt><dd>{workerName(slot.worker)}</dd></div>
-    <div><dt><Clock3 /> Duración</dt><dd>{slot.duration} min</dd></div>
+    <div><dt><Clock3 /> Duración del trabajo</dt><dd>{slot.duration} min</dd></div>
   </dl>
 }
 
-function ModifyProposal({ slot, close }: { slot: Slot; close: () => void }) {
+function Deadline({ state, workspace, now, compact }: { state: Demo; workspace: Workspace; now: number; compact?: boolean }) {
+  const type = state.type
+  if (!isPriority(type)) return null
+  const by = deadline(state)!
+  const arrived = state.arrivedAt
+  const outcome = arrived !== undefined ? arrived <= by ? 'Plazo cumplido' : 'Llegada fuera de plazo' : state.closedAt !== undefined ? 'Cerrado sin llegada' : now >= by ? 'Plazo vencido' : undefined
+  const risk = serviceRisk(state, workspace, now)
+  if (compact) return <><span className="row-clock">{outcome ?? remainingText(by - now)}</span>{risk && <span className="risk">En riesgo</span>}</>
+  return <div className={'deadline-box notice-' + type}>
+    <Clock3 size={21} />
+    <div><strong>{type === 'guard' ? 'Plazo máximo de llegada' : 'Plazo máximo de atención'} · {priorities[type] / 60} h</strong>
+    <small>Desde recepción{type === 'urgent' ? ' · criterio provisional' : ' · guardia simulada'}. {arrived === undefined
+      ? 'Reloj del escenario: ' + virtualClock(simTime(state, state.closedAt ?? now))
+      : 'Llegada registrada a las ' + virtualClock(simTime(state, arrived)) + ' · ' + remainingText(arrived - state.receivedAt) + ' desde recepción'}.</small></div>
+    {outcome ? <strong>{outcome}</strong> : <time aria-label="Tiempo restante">{remainingText(by - now)}</time>}
+    {risk && <span className="risk">Riesgo de incumplimiento</span>}
+  </div>
+}
+
+function ModifyProposal({ slot, workspace, state, close }: { slot: Slot; workspace: Workspace; state: Demo; close: () => void }) {
   const [draft, setDraft] = useState(slot)
   const [error, setError] = useState(false)
   const changedTime = draft.day !== slot.day || draft.start !== slot.start || draft.duration !== slot.duration
   function save(event: FormEvent) {
     event.preventDefault()
-    if (!free(draft)) {
+    if (!free(draft, workspace, state.type)) {
       setError(true)
       return
     }
-    dispatch({ type: 'modify', slot: draft })
+    caseAction(state.type, { type: 'modify', slot: draft })
     close()
   }
   return <form className="modify" onSubmit={save} onChange={() => setError(false)}>
     <div className="form-grid">
       <div><label htmlFor="proposal-day">Día</label><select id="proposal-day" value={draft.day} onChange={event => setDraft({ ...draft, day: Number(event.target.value) as Slot['day'] })}>{days.map((day, i) => <option key={day.short} value={i}>{day.label}</option>)}</select></div>
-      <div><label htmlFor="proposal-time">Hora</label><select id="proposal-time" value={draft.start} onChange={event => setDraft({ ...draft, start: Number(event.target.value) })}>{Array.from({ length: 36 }, (_, i) => 540 + i * 15).map(start => <option key={start} value={start}>{time(start)}</option>)}</select></div>
-      <div><label htmlFor="proposal-worker">Trabajador</label><select id="proposal-worker" value={draft.worker} onChange={event => setDraft({ ...draft, worker: event.target.value as Slot['worker'] })}>{workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name}</option>)}</select></div>
+      <div><label htmlFor="proposal-time">Hora</label><select id="proposal-time" value={draft.start} onChange={event => setDraft({ ...draft, start: Number(event.target.value) })}>{Array.from({ length: (shift.until - shift.from) / 15 }, (_, i) => shift.from + i * 15).map(start => <option key={start} value={start}>{time(start)}</option>)}</select></div>
+      <div><label htmlFor="proposal-worker">Trabajador</label><select id="proposal-worker" value={draft.worker} onChange={event => setDraft({ ...draft, worker: event.target.value as WorkerId })}>{workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name}</option>)}</select></div>
       <div><label htmlFor="proposal-duration">Duración</label><select id="proposal-duration" value={draft.duration} onChange={event => setDraft({ ...draft, duration: Number(event.target.value) })}>{durations.map(duration => <option key={duration} value={duration}>{duration} min</option>)}</select></div>
     </div>
-    {error && <p className="error" role="alert">La franja se solapa con una intervención o queda fuera del horario de trabajo.</p>}
+    {error && <p className="error" role="alert">{state.type === 'diy'
+      ? 'La franja no encaja en el horario, la agenda o el recorrido del trabajador.'
+      : 'La franja se solapa con una intervención o queda fuera del horario de trabajo.'}</p>}
     {changedTime && <p className="muted">El cliente deberá validar la nueva franja por WhatsApp.</p>}
     <div className="actions"><button className="btn btn-primary" type="submit">{changedTime ? 'Enviar a validación' : 'Guardar cambios'}</button><button className="btn btn-light" type="button" onClick={close}>Cancelar</button></div>
   </form>
 }
 
-function OfficeActions({ state }: { state: Demo }) {
+function Assignment({ state, workspace, now, send }: { state: Demo; workspace: Workspace; now: number; send: (action: Action) => void }) {
+  const suggestion = state.phase === 'incoming' && state.worker === 'auto' ? suggested(state, workspace, now) : undefined
+  return <div><label htmlFor="assignment">Selección de trabajador</label><select id="assignment" value={state.worker} onChange={event => send({ type: 'worker', worker: event.target.value as Demo['worker'] })}>
+    <option value="auto">Propuesta automática</option>{workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name} · {worker.role}</option>)}
+  </select>{suggestion && <small className="muted">{state.type === 'guard' ? 'Titular de guardia' : state.type === 'diy' ? 'Propuesta por proximidad' : 'Primera disponibilidad'} · {workerName(suggestion.worker)}</small>}</div>
+}
+
+function PriorityActions({ state, workspace, now, send }: { state: Demo; workspace: Workspace; now: number; send: (action: Action) => void }) {
+  const plan = state.plan
+  if (state.phase === 'awaitGuard') return <div className="review">
+    <h3>Solicitud enviada a {workerName(state.guardWorker!)}</h3>
+    <p>Tiempo para responder · <strong>{remainingText(state.responseBy! - now)}</strong></p>
+    <div className="actions"><a className="btn btn-primary" href="/demo/trabajador">Abrir app del trabajador <ArrowRight size={17} /></a>
+      <button className="btn btn-light" onClick={() => send({ type: 'simulateTimeout' })}>Simular falta de respuesta</button></div>
+  </div>
+  const canApprove = state.phase === 'review' && planValid(state, workspace, now)
+  return <div className="review">
+    <h3>{plan ? 'Propuesta de aprobación prioritaria' : 'Aviso escalado a oficina'}</h3>
+    {plan ? <>
+      <Appointment slot={plan.slot} arrival />
+      <p className="muted priority-controls">Desplazamiento estimado · {plan.travel} min · Salida prevista {virtualClock(startOf(plan.slot) - plan.travel)} · {notices[state.type].skill}</p>
+      {plan.move && <p className="inline-notice">Al aprobar, {plan.move.id} se traslada a las {time(plan.move.to.start)}.</p>}
+      {state.history.at(-1)?.text === 'La mejor opción disponible mantiene la agenda actual.' && <p className="muted">{state.history.at(-1)?.text}</p>}
+      {!canApprove && <p className="risk">La propuesta ha perdido su margen. Recalcula antes de aprobar.</p>}
+    </> : <p className="risk">Sin cobertura confirmada dentro del plazo.</p>}
+    {state.type === 'urgent' && <div className="priority-controls"><Assignment state={state} workspace={workspace} now={now} send={send} /></div>}
+    <div className="actions">
+      {plan && <button className="btn btn-primary" disabled={!canApprove} onClick={() => send({ type: 'approve' })}><Check size={19} /> Aprobar asignación</button>}
+      <button className="btn btn-light" onClick={() => send({ type: 'retry' })}>{state.type === 'guard' && !plan ? 'Reintentar cobertura' : 'Recalcular propuesta'}</button>
+      {state.type === 'urgent' && <button className="btn btn-light" onClick={() => send({ type: 'reorganize' })}>Buscar opción reorganizando agenda</button>}
+      {plan && <button className="btn btn-light" onClick={() => send({ type: 'return' })}>Devolver propuesta</button>}
+    </div>
+  </div>
+}
+
+function OfficeActions({ state, workspace, now }: { state: Demo; workspace: Workspace; now: number }) {
   const [editing, setEditing] = useState(false)
-  if (state.phase === 'incoming') {
-    const suggestion = suggested(state)
-    return <>
-      <div className="incoming-controls">
-        <div><label id="duration-label">Duración estimada</label><div className="stepper" role="group" aria-labelledby="duration-label">
-          <button className="icon-btn" aria-label="Reducir 15 minutos" disabled={state.duration === 15} onClick={() => dispatch({ type: 'duration', delta: -15 })}><Minus size={18} /></button>
-          <output aria-live="polite">{state.duration} min</output>
-          <button className="icon-btn" aria-label="Añadir 15 minutos" disabled={state.duration === 120} onClick={() => dispatch({ type: 'duration', delta: 15 })}><Plus size={18} /></button>
-        </div></div>
-        <div><label htmlFor="assignment">Asignación de trabajador</label><select id="assignment" value={state.worker} onChange={e => dispatch({ type: 'worker', worker: e.target.value as Demo['worker'] })}>
-          <option value="auto">Propuesta automática</option>{workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name} · {worker.role}</option>)}
-        </select>{state.worker === 'auto' && suggestion && <small className="muted">Primera disponibilidad · {workerName(suggestion.worker)}</small>}</div>
-      </div>
-      <div className="actions">
-        <button className="btn btn-primary" onClick={() => dispatch({ type: 'accept' })}><Check size={19} /> Aceptar siniestro</button>
-        <button className="btn btn-light" onClick={() => dispatch({ type: 'call' })}><Phone size={17} /> Llamar</button>
-        <button className="btn btn-danger" onClick={() => dispatch({ type: 'reject' })}><X size={17} /> Rechazar</button>
-      </div>
-      {state.calls > 0 && <p className="inline-notice" role="status">Llamada simulada a {claim.phone} · {state.calls} {state.calls === 1 ? 'intento' : 'intentos'}</p>}
-    </>
-  }
+  const send = (action: Action) => caseAction(state.type, action)
+  const priority = isPriority(state.type)
+  if (state.phase === 'incoming') return <>
+    <div className="incoming-controls">
+      <div><label id="duration-label">Duración estimada del trabajo</label><div className="stepper" role="group" aria-labelledby="duration-label">
+        <button className="icon-btn" aria-label="Reducir 15 minutos" disabled={state.duration === 15} onClick={() => send({ type: 'duration', delta: -15 })}><Minus size={18} /></button>
+        <output aria-live="polite">{state.duration} min</output>
+        <button className="icon-btn" aria-label="Añadir 15 minutos" disabled={state.duration === 120} onClick={() => send({ type: 'duration', delta: 15 })}><Plus size={18} /></button>
+      </div></div>
+      <Assignment state={state} workspace={workspace} now={now} send={send} />
+    </div>
+    <div className="actions">
+      <button className="btn btn-primary" onClick={() => send({ type: 'accept' })}><Check size={19} /> Aceptar aviso</button>
+      <button className="btn btn-light" onClick={() => send({ type: 'call' })}><Phone size={17} /> Llamar</button>
+      <button className="btn btn-danger" onClick={() => send({ type: 'reject' })}><X size={17} /> Rechazar</button>
+    </div>
+    {state.calls > 0 && <p className="inline-notice" role="status">Llamada simulada a {notices[state.type].phone} · {state.calls} {state.calls === 1 ? 'intento' : 'intentos'}</p>}
+  </>
   if (state.phase === 'negotiating') return <div className="inline-notice">
     <MessageCircle size={21} /><div><strong>{state.offer ? 'En espera de la respuesta del cliente' : 'Conversación iniciada'}</strong>
       <p>{state.offer ? slotText(state.offer) : 'Responde como cliente para proponer una franja.'}</p></div>
     <a className="btn btn-primary" href="/demo/whatsapp">Abrir WhatsApp <ArrowRight size={17} /></a>
   </div>
-  if (state.phase === 'review' && state.offer) return <div className="review">
-    <h3>Propuesta acordada con el cliente</h3><Appointment slot={state.offer} />
-    {editing ? <ModifyProposal slot={state.offer} close={() => setEditing(false)} /> : <div className="actions">
-      <button className="btn btn-primary" onClick={() => dispatch({ type: 'approve' })}><Check size={19} /> Aprobar cita</button>
-      <button className="btn btn-light" onClick={() => setEditing(true)}>Modificar</button>
-      <button className="btn btn-light" onClick={() => dispatch({ type: 'return' })}>Devolver propuesta</button>
-    </div>}
-  </div>
+  if (priority && ['routing', 'awaitGuard', 'review'].includes(state.phase)) return <PriorityActions state={state} workspace={workspace} now={now} send={send} />
+  if (state.phase === 'review' && state.offer) {
+    const canApprove = free(state.offer, workspace, state.type)
+    return <div className="review">
+      <h3>Propuesta acordada con el cliente</h3><Appointment slot={state.offer} />
+      {!canApprove && <p className="risk">La franja ya está ocupada. Modifica o devuelve la propuesta.</p>}
+      {editing ? <ModifyProposal slot={state.offer} workspace={workspace} state={state} close={() => setEditing(false)} /> : <div className="actions">
+        <button className="btn btn-primary" disabled={!canApprove} onClick={() => send({ type: 'approve' })}><Check size={19} /> Aprobar cita</button>
+        <button className="btn btn-light" onClick={() => setEditing(true)}>Modificar</button>
+        <button className="btn btn-light" onClick={() => send({ type: 'return' })}>Devolver propuesta</button>
+      </div>}
+    </div>
+  }
   if (state.appointment) return <div className="review">
     <h3>{state.phase === 'finished' ? 'Intervención finalizada' : 'Intervención en agenda'}</h3>
-    <Appointment slot={state.appointment} />
+    <Appointment slot={state.appointment} arrival={priority} />
     <a className="btn btn-light" href="/demo/trabajador">Abrir agenda del trabajador <ArrowRight size={17} /></a>
   </div>
   return <p className="inline-notice">El aviso se ha rechazado.</p>
 }
 
-function Agenda({ state, worker }: { state: Demo; worker?: typeof workers[number] }) {
+function Agenda({ workspace, worker }: { workspace: Workspace; worker?: WorkerId }) {
+  const line = calendar(workspace)
+  const booked = new Map(Object.values(workspace.cases).filter(item => item.appointment).map(item => [notices[item.type].id, item.type]))
+  const moved = new Set(Object.values(workspace.cases).flatMap(item => item.appointment && item.plan?.move ? [item.plan.move.id] : []))
   return <div className="calendar">
-    {(worker ? [worker] : workers).map(person => <div className="calendar-person" key={person.id}>
+    {workers.filter(person => !worker || person.id === worker).map(person => <div className="calendar-person" key={person.id}>
       <div className="person"><span className="avatar">{person.initials}</span><div><strong>{person.name}</strong><small>{person.role}</small></div></div>
       {days.map((day, i) => {
-        const slots: { start: number; end: number; booked: boolean }[] = person.busy
-          .filter(([date]) => date === i).map(([, start, end]) => ({ start, end, booked: false }))
-        const appointment = state.appointment
-        if (appointment?.worker === person.id && appointment.day === i) slots.push({ start: appointment.start, end: appointment.start + appointment.duration, booked: true })
+        const slots = line.filter(slot => slot.worker === person.id && slot.day === i).sort((a, b) => a.start - b.start)
         return <div className="calendar-day" key={day.short}><span>{day.short}</span><div>
-          {slots.sort((a, b) => a.start - b.start).map(({ start, end, booked }) =>
-            <span className={'slot ' + (booked ? 'booked' : '')} key={start}>{time(start)}–{time(end)}{booked ? ' · ' + claim.id : ' · Ocupado'}</span>)}
+          {slots.map(slot => <span className={'slot ' + (booked.has(slot.id) ? 'booked' : '')} key={slot.id}>
+            {time(slot.start)}–{virtualClock(slot.start + slot.duration)}{slot.start + slot.duration >= dayMinutes && ' (+1 día)'} · {slot.id}{moved.has(slot.id) ? ' · Reprogramado' : ''} · {slot.area}
+          </span>)}
         </div></div>
       })}
     </div>)}
   </div>
 }
 
+function RouteComparison({ state, workspace }: { state: Demo; workspace: Workspace }) {
+  const slot = state.appointment ?? state.offer
+  if (!slot || !state.conventional) return null
+  const routes = [state.conventional, slot].map(item => ({ ...routeLeg(item, workspace), slot: item }))
+  const saving = routes[0].extra - routes[1].extra
+  const max = Math.max(...routes.map(route => route.extra), 1)
+  return <section className="route-comparison" aria-label="Comparativa de recorridos">
+    <h3>Recorrido convencional y por proximidad</h3>
+    <p className="muted">Desvío sobre la jornada ya planificada · distancias ficticias.</p>
+    <div className="route-pair">{routes.map((route, i) => <div className="route-card" key={i}>
+      <strong>{i === 0 ? 'Convencional · primer hueco' : state.history.some(event => event.text === 'Oficina modificó la propuesta.') ? 'Propuesta de oficina' : 'Optimizado · por proximidad'}</strong>
+      <small>{workerName(route.slot.worker)} · {days[route.slot.day].short} {time(route.slot.start)}</small>
+      <div className="route-steps">{route.from} <ArrowRight size={13} /> Cabanyal <ArrowRight size={13} /> {route.to}</div>
+      <small>{route.fromKm} km hasta el aviso · {route.toKm} km a la siguiente parada</small>
+      <div className="route-bar" aria-hidden="true"><span style={{ width: route.extra / max * 100 + '%' }} /></div>
+      <strong>{route.extra} km adicionales</strong>
+    </div>)}</div>
+    <p className="muted">{saving > 0 ? 'Ahorro estimado · ' + saving + ' km' : saving < 0 ? 'Desvío adicional respecto al primer hueco · ' + -saving + ' km' : 'Ambas opciones añaden la misma distancia.'}</p>
+  </section>
+}
+
+function GuardConfig({ settings, state }: { settings: GuardSettings; state: Demo }) {
+  const [saved, setSaved] = useState(false)
+  const [error, setError] = useState(false)
+  function save(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault()
+    const fields = new FormData(event.currentTarget)
+    const minute = (key: string) => {
+      const [hour, mins] = String(fields.get(key)).split(':').map(Number)
+      return hour * 60 + mins
+    }
+    const start = minute('start')
+    const end = minute('end')
+    if (start === end) {
+      setError(true)
+      return
+    }
+    dispatch({ type: 'settings', settings: { start, end, responseMinutes: Number(fields.get('response')), primary: fields.get('primary') as WorkerId } })
+    setSaved(true)
+  }
+  return <details className="guard-config" key={state.phase === 'incoming' ? 'editable' : 'closed'}>
+    <summary>Turno y escalado de guardia</summary>
+    <p className="muted">Horario simulado, pendiente de validación. {time(settings.start)}–{time(settings.end)} · Escalado a los {settings.responseMinutes} min.</p>
+    <p className="muted">Orden de guardia · {guardRoster(settings).map(workerName).join(' → ')} → Responsable.</p>
+    {state.phase === 'incoming' && <form onSubmit={save} onChange={() => { setSaved(false); setError(false) }}>
+      <div className="form-grid">
+        <div><label htmlFor="guard-start">Inicio de guardia</label><input id="guard-start" type="time" name="start" defaultValue={time(settings.start)} required /></div>
+        <div><label htmlFor="guard-end">Fin de guardia</label><input id="guard-end" type="time" name="end" defaultValue={time(settings.end)} required /></div>
+        <div><label htmlFor="guard-response">Minutos para responder</label><input id="guard-response" type="number" name="response" min={1} max={60} defaultValue={settings.responseMinutes} required /></div>
+        <div><label htmlFor="guard-primary">Titular de guardia</label><select id="guard-primary" name="primary" defaultValue={settings.primary}>{workers.map(worker => <option key={worker.id} value={worker.id}>{worker.name}</option>)}</select></div>
+      </div>
+      <div className="actions"><button className="btn btn-light">Guardar configuración</button>{saved && <span role="status" className="muted">Configuración enviada.</span>}</div>
+      {error && <p className="error" role="alert">El inicio y el fin de guardia deben ser distintos.</p>}
+    </form>}
+  </details>
+}
+
+const historyTime = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Madrid' })
+
 function Progress({ state }: { state: Demo }) {
+  const priority = isPriority(state.type)
   const steps = [
-    { icon: BellRing, title: 'Aviso recibido', text: claim.insurer },
-    { icon: MessageCircle, title: 'Coordinar visita', text: 'Agente WhatsApp' },
-    { icon: CalendarDays, title: 'Aprobar cita', text: 'Responsable de oficina' },
+    { icon: BellRing, title: 'Aviso recibido', text: notices[state.type].origin },
+    { icon: MessageCircle, title: priority ? 'Coordinar cobertura' : 'Coordinar visita', text: 'Agente WhatsApp' },
+    { icon: CalendarDays, title: priority ? 'Aprobar asignación' : 'Aprobar cita', text: 'Responsable de oficina' },
     { icon: Smartphone, title: 'Realizar intervención', text: 'Equipo de campo' },
   ]
-  const stage = state.phase === 'incoming' || state.phase === 'rejected' ? 0 : state.phase === 'negotiating' ? 1 : state.phase === 'review' ? 2 : state.phase === 'finished' ? 4 : 3
+  const stage = state.phase === 'incoming' || state.phase === 'rejected' ? 0 : ['negotiating', 'awaitGuard', 'routing'].includes(state.phase) ? 1 : state.phase === 'review' ? 2 : state.phase === 'finished' ? 4 : 3
   return <section className="panel side-panel"><h2>Seguimiento</h2>
     <ol className="timeline">{steps.map(({ icon: Icon, title, text }, i) => <li key={title} className={i === stage ? 'current' : i < stage ? 'complete' : ''} aria-current={i === stage ? 'step' : undefined}>
       <span>{i < stage ? <Check size={16} /> : <Icon size={16} />}</span><div><strong>{title}</strong><small>{text}</small></div>
     </li>)}</ol>
-    {state.calls > 0 && state.phase !== 'incoming' && <p className="muted">Llamadas simuladas · {state.calls}</p>}
+    <section className="notice-history"><h3>Historial de acciones</h3><ol>
+      {[...state.history].reverse().map(({ at, text }, i) => <li key={i}><time dateTime={new Date(at).toISOString()}>{historyTime.format(at)}</time> · {text}</li>)}
+    </ol></section>
+  </section>
+}
+
+function Inbox({ workspace, now, onSelect }: { workspace: Workspace; now: number; onSelect: () => void }) {
+  const [type, setType] = useState<NoticeType | 'all'>('all')
+  const [phase, setPhase] = useState<Phase | 'all'>('all')
+  const all = Object.values(workspace.cases)
+  const pending = all.filter(state => state.phase === 'review').length
+  const rank = (state: Demo) => state.phase === 'rejected' || state.phase === 'finished' ? 3 : isPriority(state.type) && state.arrivedAt === undefined ? 0 : state.phase === 'review' ? 1 : 2
+  const visible = all.filter(state => (type === 'all' || type === state.type) && (phase === 'all' || phase === state.phase))
+    .sort((a, b) => rank(a) - rank(b) || (deadline(a) ?? Number.MAX_SAFE_INTEGER) - (deadline(b) ?? Number.MAX_SAFE_INTEGER))
+  return <section className="panel side-panel notice-inbox" aria-label="Bandeja de entrada">
+    <div className="inbox-heading"><div><h2>Bandeja de entrada</h2><p className="muted">{all.length} avisos · {all.filter(item => item.phase === 'incoming').length} por aceptar</p></div>
+      <button type="button" className="btn btn-light" aria-pressed={phase === 'review' && type === 'all'} onClick={() => { setType('all'); setPhase(phase === 'review' && type === 'all' ? 'all' : 'review') }}>Pendientes de aprobación ({pending})</button>
+    </div>
+    <div className="inbox-filters">
+      <label htmlFor="type-filter">Tipo</label><select id="type-filter" value={type} onChange={event => setType(event.target.value as typeof type)}><option value="all">Todos los tipos</option>{Object.entries(noticeTypes).map(([id, name]) => <option key={id} value={id}>{name} ({all.filter(item => item.type === id).length})</option>)}</select>
+      <label htmlFor="phase-filter">Estado</label><select id="phase-filter" value={phase} onChange={event => setPhase(event.target.value as typeof phase)}><option value="all">Todos los estados</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id}>{id === 'confirmed' ? 'Confirmado o asignado' : name}</option>)}</select>
+      <span className="muted">{visible.length} visibles · Por prioridad y plazo</span>
+    </div>
+    <div className="inbox-list">{visible.map(state => <button key={state.type} type="button"
+      className={'notice-row notice-' + state.type} aria-pressed={state.type === workspace.active} onClick={() => { dispatch({ type: 'select', notice: state.type }); onSelect() }}>
+      <TypeTag type={state.type} /><strong>{notices[state.type].title}</strong><small>{notices[state.type].id}</small>
+      <Status state={state} /><Deadline state={state} workspace={workspace} now={now} compact />
+    </button>)}</div>
+    {!visible.length && <p className="muted">No hay avisos con estos filtros.</p>}
   </section>
 }
 
 export function Office() {
-  const state = useDemo()
+  const workspace = useDemo()
+  const state = workspace.cases[workspace.active]
+  const notice = notices[state.type]
+  const now = useClock()
   const reset = useRef<HTMLDialogElement>(null)
+  const details = useRef<HTMLElement>(null)
   return <main className="shell workspace">
-    <PageTitle tag="Oficina / Operaciones" title="Centro de operaciones" detail="Gestiona el aviso desde la entrada hasta el cierre."
+    <PageTitle tag="Oficina / Operaciones" title="Centro de operaciones" detail="Gestiona los avisos desde la entrada hasta el cierre."
       action={<button className="btn btn-light" onClick={() => reset.current?.showModal()}><RotateCcw size={17} /> Reiniciar demo</button>} />
-    <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se borrará el avance del expediente de prueba en este navegador.</p><div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div></form></dialog>
+    <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se reiniciarán los cinco avisos y sus relojes en este navegador.</p><div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div></form></dialog>
+    <Inbox workspace={workspace} now={now} onSelect={() => details.current?.scrollIntoView({ block: 'nearest' })} />
     <div className="office-grid">
-      <section className="panel claim-panel" aria-labelledby="claim-heading">
-        <div className="panel-top"><span className="eyebrow"><ClipboardList size={15} /> {claim.id}</span><Status phase={state.phase} /></div>
-        <div className="claim-heading"><span className="tile-icon"><Droplets size={23} /></span><div><h2 id="claim-heading">{claim.title}</h2><p>Aviso de aseguradora</p></div></div>
-        <ClaimDetails /><p className="claim-description">{claim.description}</p>
-        <OfficeActions key={state.phase} state={state} />
+      <section ref={details} className={'panel claim-panel notice-panel notice-' + state.type} aria-labelledby="claim-heading">
+        <div className="panel-top"><span className="eyebrow"><ClipboardList size={15} /> {notice.id}</span><Status state={state} /></div>
+        <div className="claim-heading"><span className="tile-icon"><Droplets size={23} /></span><div><h2 id="claim-heading">{notice.title}</h2><TypeTag type={state.type} /></div></div>
+        <Deadline state={state} workspace={workspace} now={now} />
+        <ClaimDetails type={state.type} /><p className="claim-description">{notice.description}</p>
+        {state.type === 'direct' && <details className="direct-history"><summary>Historial de cliente propio</summary><ul>{directHistory.map(item => <li key={item}>{item}</li>)}{state.phase === 'finished' && <li>{notice.id} · {notice.title} · Finalizado</li>}</ul></details>}
+        <OfficeActions key={state.type + state.phase} state={state} workspace={workspace} now={now} />
+        {state.type === 'guard' && <GuardConfig settings={workspace.guard} state={state} />}
+        {state.type === 'diy' && <RouteComparison state={state} workspace={workspace} />}
       </section>
       <Progress state={state} />
-      <section className="panel side-panel office-agenda"><div className="panel-heading"><CalendarDays size={21} /><div><h2>Agenda operativa</h2><p>Franjas ocupadas · diciembre de 2026</p></div></div><Agenda state={state} /></section>
+      <section className="panel side-panel office-agenda"><div className="panel-heading"><CalendarDays size={21} /><div><h2>Agenda operativa</h2><p>Intervenciones y recorridos · diciembre de 2026</p></div></div><Agenda workspace={workspace} /></section>
     </div>
   </main>
+}
+
+function NoticePicker({ type }: { type: NoticeType }) {
+  return <div className="notice-picker"><label htmlFor="notice-picker">Aviso</label><select id="notice-picker" value={type}
+    onChange={event => dispatch({ type: 'select', notice: event.target.value as NoticeType })}>
+    {Object.entries(noticeTypes).map(([id, name]) => <option key={id} value={id}>{name} · {notices[id as NoticeType].id}</option>)}
+  </select></div>
 }
 
 function MessageList({ state, worker }: { state: Demo; worker: boolean }) {
@@ -163,71 +337,103 @@ function MessageList({ state, worker }: { state: Demo; worker: boolean }) {
     if (pane) pane.scrollTop = pane.scrollHeight
   }, [state.messages, worker])
   return <div className="chat-log" role="log" aria-label="Mensajes">
-    {!messages.length && <div className="chat-empty"><MessageCircle size={28} /><p>{worker ? 'El trabajador recibirá un aviso cuando oficina confirme la cita.' : 'La conversación se inicia al aceptar el aviso en oficina.'}</p></div>}
+    {!messages.length && <div className="chat-empty"><MessageCircle size={28} /><p>{worker ? 'Los avisos al trabajador aparecerán aquí.' : 'La conversación se inicia al aceptar el aviso en oficina.'}</p></div>}
     {messages.map((message, i) => <div key={i} className={'bubble ' + (message.from === 'client' ? 'client' : 'agent')}>
-      <strong>{message.from === 'client' ? claim.customer : 'Asistente DASEF'}</strong><p>{message.text}</p>
+      <strong>{message.from === 'client' ? notices[state.type].customer : message.to ? 'Asistente DASEF → ' + workerName(message.to) : 'Asistente DASEF'}</strong><p>{message.text}</p>
       <CheckCheck size={15} aria-hidden="true" />
     </div>)}
     <div ref={bottom} />
   </div>
 }
 
-export function WhatsApp() {
-  const state = useDemo()
+function Conversation({ state }: { state: Demo }) {
+  const notice = notices[state.type]
   const [recipient, setRecipient] = useState<'client' | 'worker'>('client')
   const [reply, setReply] = useState('')
   const chatOpen = state.phase === 'negotiating' && recipient === 'client'
-  const slot = state.appointment ?? state.offer
   function send(text: string) {
-    dispatch({ type: 'reply', text })
+    caseAction(state.type, { type: 'reply', text })
     setReply('')
   }
+  return <section className="panel chat" aria-label="Simulador de conversación">
+    <div className="chat-head"><span className="tile-icon"><MessageCircle /></span><div><h2>{recipient === 'client' ? notice.customer : 'Notificaciones al trabajador'}</h2><small>{recipient === 'client' ? 'Cliente · ' + notice.phone : 'Avisos de intervención'}</small></div></div>
+    <div className="segmented" aria-label="Conversaciones"><button type="button" aria-pressed={recipient === 'client'} onClick={() => setRecipient('client')}>Cliente</button><button type="button" aria-pressed={recipient === 'worker'} onClick={() => setRecipient('worker')}>Trabajador</button></div>
+    <MessageList state={state} worker={recipient === 'worker'} />
+    {chatOpen && <div className="chat-controls">
+      <div className="samples">{(state.offer ? ['Sí, me viene bien.', 'Mejor el martes de 12 a 14.'] : ['Puedo el lunes por la tarde.', 'El martes de 10 a 12.']).map(text => <button type="button" key={text} onClick={() => send(text)}>{text}</button>)}</div>
+      <form onSubmit={event => { event.preventDefault(); send(reply) }}><label className="sr-only" htmlFor="reply">Mensaje como cliente</label><input id="reply" autoComplete="off" maxLength={240} placeholder="Escribe como cliente…" value={reply} onChange={event => setReply(event.target.value)} />
+        <button type="submit" className="icon-btn send-btn" aria-label="Enviar mensaje" disabled={!reply.trim()}><Send size={18} /></button></form>
+    </div>}
+  </section>
+}
+
+export function WhatsApp() {
+  const workspace = useDemo()
+  const state = workspace.cases[workspace.active]
+  const notice = notices[state.type]
+  const slot = state.appointment ?? state.offer
+  const priority = isPriority(state.type)
   return <main className="shell workspace">
-    <PageTitle tag="Comunicación / Simulador" title="WhatsApp" detail="Interpreta al cliente y sigue la coordinación de la visita." action={<Status phase={state.phase} />} />
+    <PageTitle tag="Comunicación / Simulador" title="WhatsApp" detail="Sigue el contacto con el cliente y las notificaciones al trabajador." action={<Status state={state} />} />
+    <NoticePicker type={state.type} />
     <div className="office-grid message-grid">
-      <section className="panel chat" aria-label="Simulador de conversación">
-        <div className="chat-head"><span className="tile-icon"><MessageCircle /></span><div><h2>{recipient === 'client' ? claim.customer : state.appointment ? workerName(state.appointment.worker) : 'Trabajador asignado'}</h2><small>{recipient === 'client' ? 'Cliente · ' + claim.phone : 'Avisos de intervención'}</small></div></div>
-        <div className="segmented" aria-label="Conversaciones"><button type="button" aria-pressed={recipient === 'client'} onClick={() => setRecipient('client')}>Cliente</button><button type="button" aria-pressed={recipient === 'worker'} onClick={() => setRecipient('worker')}>Trabajador</button></div>
-        <MessageList state={state} worker={recipient === 'worker'} />
-        {chatOpen && <div className="chat-controls">
-          <div className="samples">{(state.offer ? ['Sí, me viene bien.', 'Mejor el martes de 12 a 14.'] : ['Puedo el lunes por la tarde.', 'El martes de 10 a 12.']).map(text => <button type="button" key={text} onClick={() => send(text)}>{text}</button>)}</div>
-          <form onSubmit={event => { event.preventDefault(); send(reply) }}><label className="sr-only" htmlFor="reply">Mensaje como cliente</label><input id="reply" autoComplete="off" maxLength={240} placeholder="Escribe como cliente…" value={reply} onChange={event => setReply(event.target.value)} />
-            <button type="submit" className="icon-btn send-btn" aria-label="Enviar mensaje" disabled={!reply.trim()}><Send size={18} /></button></form>
-        </div>}
-      </section>
-      <section className="panel side-panel chat-summary"><div className="panel-heading"><Shield size={22} /><div><h2>Expediente vinculado</h2><p>{claim.id}</p></div></div>
-        <h3>{claim.title}</h3>
-        <p>{state.phase === 'review' ? 'El cliente ha validado la franja. El responsable puede revisar la propuesta en oficina.' : 'La oficina aprueba la cita antes de que el agente envíe las confirmaciones.'}</p>
-        {slot && <Appointment slot={slot} />}
-        <a className="btn btn-light" href="/demo/oficina">{state.phase === 'review' ? 'Revisar propuesta en oficina' : 'Abrir expediente en oficina'} <ChevronRight size={17} /></a>
+      <Conversation key={state.type} state={state} />
+      <section className={'panel side-panel chat-summary notice-panel notice-' + state.type}><div className="panel-heading"><Shield size={22} /><div><h2>Aviso vinculado</h2><p>{notice.id}</p></div></div>
+        <TypeTag type={state.type} /><h3>{notice.title}</h3>
+        <p>{priority ? 'El asistente informa al cliente según el estado registrado por oficina y el trabajador.'
+          : state.phase === 'review' ? 'El cliente ha validado la franja. El responsable puede revisar la propuesta en oficina.'
+          : 'La oficina aprueba la cita antes de que el agente envíe las confirmaciones.'}</p>
+        {slot && <Appointment slot={slot} arrival={priority} />}
+        <a className="btn btn-light" href="/demo/oficina">{state.phase === 'review' ? 'Revisar propuesta en oficina' : 'Abrir aviso en oficina'} <ChevronRight size={17} /></a>
       </section>
     </div>
   </main>
 }
 
-export function Worker() {
-  const state = useDemo()
+function WorkerJob({ state, worker, workspace, now }: { state: Demo; worker: WorkerId; workspace: Workspace; now: number }) {
+  const notice = notices[state.type]
   const slot = state.appointment
-  const [selected, setSelected] = useState<typeof workers[number]['id']>(() => slot?.worker ?? workers[0].id)
-  useEffect(() => { if (slot) setSelected(slot.worker) }, [slot?.worker]) // Sigue al técnico asignado al entrar una cita.
-  const worker = workers.find(person => person.id === selected)!
-  const assigned = slot?.worker === selected
-  const next = nextWorkerStep[state.phase as keyof typeof nextWorkerStep]
+  const next = nextStep(state)
+  const awaiting = state.phase === 'awaitGuard'
+  return <article className={'field-job notice-' + state.type}>
+    <div className="panel-top"><TypeTag type={state.type} /><Status state={state} /></div>
+    <div className="claim-heading"><span className="tile-icon"><Droplets size={23} /></span><div><h2>{notice.title}</h2><p>{notice.id} · {notice.customer}</p></div></div>
+    <Deadline state={state} workspace={workspace} now={now} />
+    {slot && <Appointment slot={slot} arrival={isPriority(state.type)} />}
+    <p className="worker-address"><MapPin size={19} /> {notice.address} · {notice.area}</p>
+    <p className="claim-description">{notice.description}</p>
+    {awaiting && <><p className="muted">Responde en {remainingText(state.responseBy! - now)}. La asignación requiere aprobación de oficina.</p>
+      <div className="actions priority-controls">
+        <button className="btn btn-primary" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: true })}>Aceptar guardia</button>
+        <button className="btn btn-danger" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: false })}>Rechazar guardia</button>
+      </div></>}
+    {state.type === 'guard' && state.phase === 'incoming' && <p className="muted">Alerta nocturna recibida. Oficina está revisando el aviso.</p>}
+    {state.type === 'guard' && state.phase === 'review' && <p className="muted">Has aceptado la guardia. Pendiente de la aprobación de oficina.</p>}
+    {slot && next && <button className="btn btn-primary worker-action" onClick={() => caseAction(state.type, { type: 'advance', actor: worker })}>{next.label} <ArrowRight size={18} /></button>}
+    {state.phase === 'finished' && <div className="inline-notice" role="status"><CircleCheck size={20} /> Oficina ya tiene el estado actualizado.</div>}
+  </article>
+}
+
+export function Worker() {
+  const workspace = useDemo()
+  const active = workspace.cases[workspace.active]
+  const now = useClock()
+  const assigned = active.appointment?.worker ?? active.guardWorker ?? (active.type === 'guard' && active.phase === 'incoming' ? workspace.guard.primary : undefined)
+  const [selected, setSelected] = useState<WorkerId>(() => assigned ?? workers[0].id)
+  useEffect(() => { if (assigned) setSelected(assigned) }, [assigned, active.type])
+  const jobs = Object.values(workspace.cases).filter(state => state.appointment?.worker === selected ||
+    state.type === 'guard' && ((['awaitGuard', 'review'].includes(state.phase) && state.guardWorker === selected) ||
+      (state.phase === 'incoming' && workspace.guard.primary === selected)))
+    .sort((a, b) => Number(a.type !== active.type) - Number(b.type !== active.type))
   return <main className="shell workspace">
     <PageTitle tag="Equipo de campo / Agenda" title="App del trabajador" detail="Consulta tu jornada y registra el avance de las visitas."
-      action={<label className="worker-select"><UserRound size={17} /><span className="sr-only">Trabajador</span><select value={selected} onChange={e => setSelected(e.target.value as typeof selected)}>{workers.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></label>} />
+      action={<div className="worker-select"><UserRound size={17} /><label className="sr-only" htmlFor="field-worker">Trabajador</label><select id="field-worker" value={selected} onChange={event => setSelected(event.target.value as WorkerId)}>{workers.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></div>} />
     <div className="office-grid worker-grid">
-      <section className="panel claim-panel"><div className="panel-top"><span className="eyebrow"><Smartphone size={16} /> Intervenciones</span>{assigned && <Status phase={state.phase} />}</div>
-        {assigned && slot ? <>
-          <div className="claim-heading"><span className="tile-icon"><Droplets size={23} /></span><div><h2>{claim.title}</h2><p>{claim.id} · {claim.customer}</p></div></div>
-          <Appointment slot={slot} />
-          <p className="worker-address"><MapPin size={19} /> {claim.address} · {claim.area}</p>
-          <p className="claim-description">{claim.description}</p>
-          {next && <button className="btn btn-primary worker-action" onClick={() => dispatch({ type: 'advance' })}>{next.label} <ArrowRight size={18} /></button>}
-          {state.phase === 'finished' && <div className="inline-notice" role="status"><CircleCheck size={20} /> Oficina ya tiene el estado actualizado.</div>}
-        </> : <div className="worker-empty"><CalendarDays size={34} /><h2>Sin nuevas intervenciones</h2><p>La visita aparecerá aquí cuando oficina confirme la cita para {worker.name}.</p></div>}
+      <section className="panel claim-panel"><div className="panel-top"><span className="eyebrow"><Smartphone size={16} /> Intervenciones y alertas</span></div>
+        <div className="field-list">{jobs.map(state => <WorkerJob key={state.type} state={state} worker={selected} workspace={workspace} now={now} />)}</div>
+        {!jobs.length && <div className="worker-empty"><CalendarDays size={34} /><h2>Sin nuevas intervenciones</h2><p>Las visitas aparecerán cuando oficina confirme la asignación para {workerName(selected)}.</p></div>}
       </section>
-      <section className="panel side-panel"><div className="panel-heading"><CalendarDays size={22} /><div><h2>Mi agenda</h2><p>Diciembre de 2026</p></div></div><Agenda state={state} worker={worker} /></section>
+      <section className="panel side-panel"><div className="panel-heading"><CalendarDays size={22} /><div><h2>Mi agenda</h2><p>Diciembre de 2026</p></div></div><Agenda workspace={workspace} worker={selected} /></section>
     </div>
   </main>
 }
