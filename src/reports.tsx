@@ -1,14 +1,22 @@
-import { useRef, useState, type FormEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, useState, type FormEvent, type PointerEvent } from 'react'
 import { type Demo } from './demo'
 import { results, validReport, type Photo, type WorkReport } from './field'
 import { notices, workerName, type WorkerId } from './scenarios'
 import { caseAction } from './store'
 import { dateTime, serviceOutcome, Timings } from './timing'
 
-function Signature({ change }: { change: (data?: string) => void }) {
+function Signature({ change, initial }: { change: (data?: string) => void; initial?: string }) {
   const ref = useRef<HTMLCanvasElement>(null)
   const drawing = useRef(false)
   const moved = useRef(false)
+  useEffect(() => {
+    if (!initial) return
+    const img = new Image()
+    let active = true
+    img.onload = () => { if (active) ref.current?.getContext('2d')?.drawImage(img, 0, 0, 600, 180) }
+    img.src = initial
+    return () => { active = false }
+  }, [])
   function point(event: PointerEvent<HTMLCanvasElement>) {
     const rect = event.currentTarget.getBoundingClientRect()
     return [(event.clientX - rect.left) * 600 / rect.width, (event.clientY - rect.top) * 180 / rect.height]
@@ -36,7 +44,7 @@ function Signature({ change }: { change: (data?: string) => void }) {
     if (drawing.current && moved.current) change(ref.current!.toDataURL('image/png'))
     drawing.current = false
   }
-  return <div><label>Firma del cliente</label>
+  return <div className="signature-field"><label>Firma del cliente</label><p className="muted">Firma dentro del recuadro. Si no es posible, indica el motivo.</p>
     <canvas ref={ref} width={600} height={180} className="signature" aria-label="Firma manuscrita del cliente" onPointerDown={start} onPointerMove={move} onPointerUp={finish} onPointerCancel={finish} />
     <button className="btn btn-light" type="button" onClick={() => { ref.current!.getContext('2d')!.clearRect(0, 0, 600, 180); change() }}>Borrar firma</button>
   </div>
@@ -57,11 +65,28 @@ async function photoData(file: File): Promise<Photo> {
 }
 
 export function ReportForm({ state, worker }: { state: Demo; worker: WorkerId }) {
-  const [signature, setSignature] = useState<string>()
-  const [unsigned, setUnsigned] = useState(false)
-  const [photos, setPhotos] = useState<Photo[]>([])
+  const draftKey = `stic-dasef-report-draft:${state.type}:${state.receivedAt}:${worker}`
+  const [draft] = useState(() => {
+    try { return JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<WorkReport & { unsigned: boolean }> }
+    catch { return {} as Partial<WorkReport & { unsigned: boolean }> }
+  })
+  const form = useRef<HTMLFormElement>(null)
+  const [signature, setSignature] = useState<string | undefined>(draft.signature)
+  const [unsigned, setUnsigned] = useState(draft.unsigned ?? false)
+  const [photos, setPhotos] = useState<Photo[]>(draft.photos ?? [])
   const [error, setError] = useState('')
   const [loading, setLoading] = useState(false)
+  const [draftStatus, setDraftStatus] = useState('')
+  function saveDraft() {
+    if (!form.current) return
+    const data = Object.fromEntries(new FormData(form.current))
+    try {
+      const cached = JSON.parse(sessionStorage.getItem(draftKey) ?? '{}') as Partial<WorkReport>
+      sessionStorage.setItem(draftKey, JSON.stringify({ notes: data.notes ?? '', result: data.result ?? '', materials: data.materials ?? '', observations: data.observations ?? '', justification: data.justification ?? cached.justification ?? '', photos, signature, unsigned }))
+      setDraftStatus('Borrador guardado en esta pestaña.')
+    } catch { setDraftStatus('No se pudo guardar el borrador. Mantén esta pestaña abierta hasta cerrar el parte.') }
+  }
+  useEffect(saveDraft, [photos, signature, unsigned])
   function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
     const data = new FormData(event.currentTarget)
@@ -73,11 +98,14 @@ export function ReportForm({ state, worker }: { state: Demo; worker: WorkerId })
     if (!validReport(report)) { setError('Completa el informe, resultado, materiales, al menos una foto y la firma o su justificación.'); return }
     caseAction(state.type, { type: 'close', actor: worker, report })
   }
-  return <form className="report-form" onSubmit={submit}><h3>Parte de trabajo digital</h3>
-    <label>Informe del trabajador<textarea name="notes" maxLength={1600} required /></label>
-    <label>Resultado<select name="result" aria-label="Resultado" required><option value="">Selecciona el resultado</option>{results.map(result => <option key={result}>{result}</option>)}</select></label>
-    <label>Material utilizado<input name="materials" maxLength={600} required placeholder="Indica el material o «Sin material»" /></label>
-    <label>Fotografías del trabajo<input type="file" accept="image/jpeg,image/png,image/webp" multiple disabled={loading} onChange={async event => {
+  return <form ref={form} className="report-form" onSubmit={submit} onChange={saveDraft}><h3>Parte de trabajo digital</h3><p className="muted">Completa el informe, añade al menos una foto y recoge la firma o su justificación.</p>
+    <fieldset><legend>Informe y resultado</legend>
+    <label>Informe del trabajador<textarea name="notes" aria-label="Informe del trabajador" maxLength={1600} required defaultValue={draft.notes} /></label>
+    <label>Resultado<select name="result" aria-label="Resultado" required defaultValue={draft.result ?? ''}><option value="">Selecciona el resultado</option>{results.map(result => <option key={result}>{result}</option>)}</select></label>
+    <label>Material utilizado<input name="materials" maxLength={600} required placeholder="Indica el material o «Sin material»" defaultValue={draft.materials} /></label>
+    <label>Observaciones adicionales<textarea name="observations" aria-label="Observaciones adicionales" maxLength={800} defaultValue={draft.observations} /><span className="muted">Opcional.</span></label>
+    </fieldset><fieldset><legend>Evidencias del trabajo</legend>
+    <label className="photo-upload">Fotografías del trabajo<span className="upload-action">{loading ? 'Preparando fotografías…' : 'Añadir fotografías'}</span><input type="file" aria-label="Fotografías del trabajo" aria-describedby={'photo-guide-' + state.type} accept="image/jpeg,image/png,image/webp" multiple disabled={loading} onChange={async event => {
       const files = Array.from(event.target.files ?? [])
       setLoading(true)
       setError('')
@@ -87,11 +115,12 @@ export function ReportForm({ state, worker }: { state: Demo; worker: WorkerId })
         setPhotos([...photos, ...next])
       } catch (error) { setError(error instanceof Error ? error.message : 'No se pudo leer la imagen.') }
       finally { setLoading(false); event.target.value = '' }
-    }} /></label>
+    }} /><span className="muted" id={'photo-guide-' + state.type}>Al menos una foto. Máximo 3 · JPG, PNG o WebP.</span></label>
     <div className="report-photos">{photos.map((photo, i) => <div key={i}><img src={photo.data} alt={photo.name} /><button type="button" className="btn btn-light" onClick={() => setPhotos(photos.filter((_, n) => n !== i))}>Eliminar foto</button></div>)}</div>
-    <label>Observaciones adicionales<textarea name="observations" maxLength={800} /></label>
+    </fieldset><fieldset><legend>Conformidad del cliente</legend>
     <label className="check-label"><input type="checkbox" checked={unsigned} onChange={event => setUnsigned(event.target.checked)} /> No es posible obtener la firma</label>
-    {unsigned ? <label>Motivo justificado<textarea name="justification" required maxLength={500} /></label> : <Signature change={setSignature} />}
+    {unsigned ? <label>Motivo justificado<textarea name="justification" aria-label="Motivo justificado" required maxLength={500} defaultValue={draft.justification} /></label> : <Signature change={setSignature} initial={signature} />}
+    </fieldset><p className="draft-status" role="status">{draftStatus}</p>
     {error && <p role="alert" className="error">{error}</p>}
     <button className="btn btn-primary" disabled={loading}>Cerrar parte</button>
   </form>
@@ -120,7 +149,7 @@ export function Report({ state }: { state: Demo }) {
   return <details className="report-view"><summary>Consultar parte · {notice.id}</summary>
     <section ref={section}><h2>Parte DASEF · {notice.id}</h2><p>{notice.customer} · {notice.phone}</p><p>{notice.address} · {notice.area}</p>
       <p>{notice.title} · {workerName(state.appointment.worker)} · Cerrado {dateTime(state.closedAt)}</p>
-      <Timings state={state} /><p>{serviceOutcome(state)}</p>
+      <Timings state={state} expanded /><p>{serviceOutcome(state)}</p>
       <h3>Informe</h3><p>{report.notes}</p><h3>Resultado</h3><p>{report.result}</p>
       <h3>Material utilizado</h3><p>{report.materials}</p><h3>Observaciones</h3><p>{report.observations || 'Sin observaciones'}</p>
       <div className="report-photos">{report.photos.map((photo, i) => <img key={i} src={photo.data} alt={'Evidencia ' + (i + 1)} />)}</div>

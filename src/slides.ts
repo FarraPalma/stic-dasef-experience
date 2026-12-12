@@ -3,6 +3,11 @@ import {
   ClipboardList, Headset, House, LayoutDashboard, MessageCircle, Radio, Shield, Smartphone, Wrench,
 } from 'lucide-react'
 
+export type SceneKind = 'cover' | 'process' | 'connected' | 'record' | 'planning' | 'worker' | 'priority' | 'direction' | 'demo' | 'fleet' | 'call' | 'reserved' | 'conversation' | 'closing'
+
+// La composición cambia por escena; el contenido comercial completo se conserva en las notas.
+export const sceneKinds: SceneKind[] = ['cover', 'process', 'connected', 'record', 'planning', 'worker', 'priority', 'direction', 'demo', 'fleet', 'call', 'reserved', 'conversation', 'reserved', 'closing']
+
 export const slides = [
   { title: 'Bienvenida', headline: 'Cada aviso,\nun siguiente paso.', body: 'Una experiencia de STIC para Grupo DASEF.', icon: House, points: ['Una operación conectada', 'Una demostración de principio a fin'] },
   { title: 'Procesos actuales de DASEF', headline: 'Del aviso a la calle.', body: 'La oficina organiza el trabajo. El equipo de campo lo ejecuta. El cliente necesita saber cuándo le atenderán.', icon: ClipboardList, points: ['Recepción y revisión del aviso', 'Coordinación de agenda y comunicación'] },

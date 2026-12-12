@@ -1,16 +1,18 @@
 import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
-  ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, LayoutDashboard, Maximize, Menu,
+  ArrowDownRight, ArrowRight, Clapperboard, LayoutDashboard, Menu,
   CircleCheck, ClipboardList, House, MapPin, MessageCircle, Smartphone, X,
 } from 'lucide-react'
 import { Direction, LivePage } from './live'
 import { Office, WhatsApp, Worker } from './views'
-import { pendingViews, presentationSettings, slides } from './slides'
+import { pendingViews } from './slides'
+import { Presentation } from './presentation'
 import { labels } from './demo'
 import { notices } from './scenarios'
 import { dispatch, useDemo } from './store'
 import './styles.css'
+import './experience.css'
 
 const demoLinks = [
   { href: '/demo/oficina', name: 'Oficina', title: 'Centro de operaciones', description: 'Gestiona avisos, citas y asignaciones.', icon: LayoutDashboard },
@@ -80,68 +82,6 @@ function Home() {
   </main>
 }
 
-function Presentation() {
-  const getSlide = () => Math.min(slides.length - 1, Math.max(0, (Number(new URLSearchParams(location.search).get('diapositiva')) || 1) - 1)) | 0
-  const [index, setIndex] = useState(getSlide)
-  const [isFullscreen, setIsFullscreen] = useState(false)
-  const [fullscreenError, setFullscreenError] = useState(false)
-  const slide = slides[index]
-  function go(next: number) {
-    const safe = Math.min(slides.length - 1, Math.max(0, next))
-    setIndex(safe)
-    history.replaceState(null, '', '/presentacion?diapositiva=' + (safe + 1))
-  }
-  useEffect(() => {
-    function keyboard(event: KeyboardEvent) {
-      if (event.altKey || event.ctrlKey || event.metaKey) return
-      if (event.target instanceof HTMLElement && (event.target.closest('select, input') ||
-        (event.key === ' ' && event.target.closest('button, a')))) return
-      const { next, previous } = presentationSettings.keyboard
-      if (next.includes(event.key) || previous.includes(event.key)) {
-        event.preventDefault()
-        go(index + (next.includes(event.key) ? 1 : -1))
-      } else if (['Home', 'End'].includes(event.key)) {
-        event.preventDefault()
-        go(event.key === 'Home' ? 0 : slides.length - 1)
-      }
-    }
-    window.addEventListener('keydown', keyboard)
-    return () => window.removeEventListener('keydown', keyboard)
-  }, [index])
-  useEffect(() => {
-    const update = () => setIsFullscreen(Boolean(document.fullscreenElement))
-    document.addEventListener('fullscreenchange', update)
-    return () => document.removeEventListener('fullscreenchange', update)
-  }, [])
-  async function fullscreen() {
-    try {
-      if (document.fullscreenElement) await document.exitFullscreen()
-      else await document.querySelector('.presentation')?.requestFullscreen()
-      setFullscreenError(false)
-    } catch {
-      setFullscreenError(true)
-    }
-  }
-  return <main className="shell presentation">
-    <div className="presentation-head"><div><span>{presentationSettings.title}</span><p className="presentation-topic">{index + 1} / {slides.length} · {slide.title}</p></div><button className="btn btn-light" onClick={fullscreen}><Maximize size={17} /> {isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
-    {fullscreenError && <p role="status">Usa la opción de pantalla completa de tu navegador.</p>}
-    <section className={'slide ' + (index === 0 ? 'slide-cover' : '')} aria-label={slide.title} aria-live="polite">
-      <div className="slide-content" key={index}>
-        <h1>{slide.headline}</h1>
-        <p>{slide.body}</p>
-        {slide.points && <ul>{slide.points.map(point => <li key={point}>{point}</li>)}</ul>}
-        {slide.path && <a className="btn btn-mint" href={slide.path} target={isFullscreen ? '_blank' : undefined}>{slide.action} <ArrowRight size={18} /></a>}
-      </div>
-      <div className="slide-art" aria-hidden="true" key={'art-' + index}><slide.icon strokeWidth={0.75} /></div>
-    </section>
-    <div className="slide-progress" role="progressbar" aria-label="Progreso de la presentación" aria-valuemin={1} aria-valuenow={index + 1} aria-valuemax={slides.length}><span style={{ width: (index + 1) / slides.length * 100 + '%' }} /></div>
-    <div className="presentation-controls">
-      <button className="icon-btn" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Diapositiva anterior"><ArrowLeft /></button>
-      <select aria-label="Ir a diapositiva" value={index} onChange={event => go(Number(event.target.value))}>{slides.map((item, i) => <option key={item.title} value={i}>{i + 1} / {slides.length} · {item.title}</option>)}</select>
-      <button className="icon-btn" onClick={() => go(index + 1)} disabled={index === slides.length - 1} aria-label="Diapositiva siguiente"><ArrowRight /></button>
-    </div>
-  </main>
-}
 
 function Placeholder({ path }: { path: keyof typeof pendingViews }) {
   const view = pendingViews[path]
@@ -186,7 +126,7 @@ function App() {
     setUrl(location.pathname + location.search)
     window.scrollTo(0, 0)
   }
-  return <div onClick={navigate} className={'app ' + (path === '/' ? 'app-home' : path.startsWith('/demo/') || path === '/live' ? 'app-operations' : 'app-presentation')}>
+  return <div onClick={navigate} className={'app ' + (path === '/' ? 'app-home' : path === '/demo/trabajador' ? 'app-operations app-worker' : path.startsWith('/demo/') || path === '/live' ? 'app-operations' : path === '/presentacion' ? 'app-stage' : 'app-presentation')}>
     <a className="skip-link" href="#contenido">Saltar al contenido</a>
     <Header path={path} />
     {storageError && <p className="shell error" role="alert">No se pudo guardar el último cambio en este navegador. Descarga el parte antes de recargar la página.</p>}

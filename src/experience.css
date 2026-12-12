@@ -1,0 +1,179 @@
+/* Shared operational craft, with distinct compositions for each role. */
+.menu-toggle { min-width: 44px; min-height: 44px !important; }
+.operations-desk .inbox-heading .btn { min-height: 44px; }
+.footer nav a { min-height: 44px; display: inline-flex; align-items: center; }
+.timing-history { margin-top: 16px; }
+.timing-history > summary, .worker-context > summary { cursor: pointer; min-height: 44px; padding-block: 12px; color: #0a7169; font-size: .85rem; font-weight: 600; }
+.timing-history[open] > summary { margin-bottom: 8px; }
+.time-counters { align-items: center; gap: 20px; }
+.time-counters > span { flex: 1 1 100px; color: #51646a; }
+.time-counters strong { margin-top: 6px; color: #102638; font-size: 1.35rem; }
+.operations-overview { display: flex; flex-wrap: wrap; border-block: 1px solid #c5d6ce; margin-bottom: 24px; padding-block: 22px; gap: 24px 48px; }
+.operations-overview > div { display: flex; flex-direction: column; gap: 10px; min-width: 140px; }
+.operations-overview dt { color: #51646a; font-size: .85rem; }
+.operations-overview dd { color: #102638; font-weight: 600; font-size: 2rem; line-height: 1; letter-spacing: -.025em; font-variant-numeric: tabular-nums; }
+.operations-overview.compact { display: grid; gap: 0; border-top: 0; margin: 0; }
+.operations-overview.compact > div { flex-direction: row; justify-content: space-between; align-items: center; padding-block: 24px; border-top: 1px solid #c5d6ce; gap: 30px; }
+.operations-overview.compact dt { font-size: clamp(1.05rem, 1.5vw, 1.6rem); }
+.operations-overview.compact dd { font-size: clamp(2rem, 3vw, 3.5rem); }
+.direction-summary h2, .direction-workspace > .panel > h2 { font-size: 1.2rem; font-weight: 650; margin-bottom: 12px; }
+.direction-workspace .notice-history { padding-block: 18px; margin-top: 0; }
+.direction-workspace .notice-history h3 { font-size: .95rem; }
+.operations-table { width: 100%; text-align: left; border-collapse: collapse; font-size: .85rem; }
+.operations-table th, .operations-table td { padding: 18px 14px; vertical-align: middle; border-bottom: 1px solid #dce5e2; }
+.operations-table thead th { color: #51646a; font-size: .75rem; font-weight: 600; }
+.operations-table th[scope=row] { width: 36%; font-weight: 500; }
+.operations-table th > span { display: block; color: #51646a; font-size: .73rem; margin-bottom: 6px; }
+.operations-table th > strong { display: block; font-size: .88rem; font-weight: 600; line-height: 1.5; }
+.operations-table td { color: #51646a; line-height: 1.55; }
+.operations-table td:last-child { white-space: nowrap; }
+.operations-table tbody > tr:hover { background: #f3f8f5; }
+.operations-table .report-view { margin: 0; border-top: 0; padding: 0; }
+.operations-report-row > td { white-space: normal !important; }
+.map-pin span, .map-pin.selected span { display: none; }
+.map-pin.selected { z-index: 5; background: var(--notice-paper); }
+.map-van { padding: 5px 7px; transform: translate(20px, calc(-100% - 20px)); gap: 5px; }
+.map-van span { font-size: .67rem; white-space: nowrap; }
+.map-fleet { display: flex; flex-wrap: wrap; gap: 16px 28px; padding-top: 18px; margin-top: 18px; border-top: 1px solid #dce5e2; }
+.map-fleet > span { display: grid; grid-template-columns: 30px auto; align-items: center; gap: 2px 8px; font-size: .8rem; }
+.map-fleet strong { grid-row: span 2; background: #102638; color: white; font-size: .65rem; border-radius: 6px; display: grid; place-items: center; width: 30px; height: 30px; }
+.map-fleet small { color: #51646a; font-size: .75rem; }
+.report-form { scroll-margin-top: 24px; }
+.report-form fieldset { border: 0; margin-top: 24px; padding-top: 20px; border-top: 1px solid #dce5e2; min-width: 0; }
+.report-form legend { font-weight: 650; font-size: .95rem; padding-right: 12px; }
+.report-form label { margin-block: 16px; }
+.report-form textarea { min-height: 108px; line-height: 1.6; resize: vertical; }
+.report-form .photo-upload { position: relative; padding: 18px; border: 1px dashed #91b9af; border-radius: 12px; background: #f3f8f5; cursor: pointer; }
+.photo-upload > input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.photo-upload:focus-within { outline: 3px solid #12998b; outline-offset: 3px; }
+.upload-action { display: flex; align-items: center; justify-content: center; min-height: 48px; background: #e2eee8; color: #0a7169; font-size: .87rem; border-radius: 8px; font-weight: 650; margin-block: 8px; }
+.report-photos > div { max-width: 180px; }
+.report-photos .btn { min-height: 44px; font-size: .8rem; }
+.signature-field { margin-top: 20px; }
+.signature-field > .muted { line-height: 1.6; }
+.signature-field canvas { height: auto; min-height: 150px; aspect-ratio: 10 / 3; background: #fbfdfb; }
+.signature-field .btn { width: auto; }
+.draft-status { font-size: .8rem; color: #51646a; line-height: 1.6; margin-block: 20px; }
+.report-form > .btn-primary { min-height: 54px; width: 100%; }
+
+/* A field application: current intervention first, thumb navigation on phones. */
+.app-worker { padding-left: 0; }
+.app-worker > .topbar { position: relative; inset: auto; width: 100%; z-index: 10; }
+.app-worker .header-layout.shell { width: min(100% - 48px, 1120px); min-height: 68px; padding: 0; margin-inline: auto; flex-direction: row; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0; }
+.app-worker .header-layout .brand { margin: 0; }
+.app-worker .menu-toggle { display: inline-flex !important; }
+.app-worker .topnav { display: none; width: 100%; }
+.app-worker .topnav.open { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); padding: 14px 0; gap: 6px; }
+.app-worker .topnav a { font-size: .85rem; }
+.app-worker .header-demo { display: none; }
+.app-worker .shell { width: min(100% - 48px, 1120px); }
+.app-worker .worker-workspace { padding-top: 24px; padding-bottom: 110px; }
+.app-worker .view-title { align-items: center; padding-bottom: 20px; margin-bottom: 24px; }
+.app-worker .view-title h1 { font-size: 1.8rem; }
+.app-worker .view-title p { font-size: .85rem; max-width: 44ch; }
+.app-worker .worker-select { gap: 8px; }
+.worker-select > a { margin-right: 0; }
+.app-worker .worker-grid { grid-template-columns: minmax(0, 1.35fr) minmax(280px, 1fr); gap: 20px; }
+.app-worker .worker-grid > .worker-agenda { grid-column: 1 / -1; }
+.app-worker .worker-grid > section { margin-bottom: 0; }
+.app-worker .worker-job { padding-block: 0; }
+.app-worker .worker-job + .worker-job { margin-top: 24px; padding-top: 24px; }
+.app-worker .worker-job .panel-top { gap: 8px; padding-bottom: 14px; }
+.app-worker .worker-job .panel-top .status { font-size: .7rem; }
+.app-worker .claim-heading { margin: 18px 0 12px; }
+.app-worker .claim-heading h2 { font-size: 1.4rem; line-height: 1.2; text-wrap: pretty; }
+.app-worker .worker-address { margin-block: 12px 18px; padding: 0; background: transparent; font-size: .9rem; line-height: 1.5; }
+.app-worker .worker-action { margin-block: 0 20px; min-height: 56px; }
+.app-worker .worker-primary-actions { gap: 8px; }
+.app-worker .worker-primary-actions > .btn { min-height: 54px; flex: 1 1 150px; }
+.app-worker .worker-action, .app-worker .worker-primary-actions > .btn-primary { font-size: 1rem; }
+.app-worker .guard-response { color: #51646a; font-size: .82rem; line-height: 1.6; margin-block: 12px 16px; }
+.guard-response strong { color: #102638; font-variant-numeric: tabular-nums; }
+.app-worker .deadline-box { gap: 10px; padding: 14px 16px; }
+.app-worker .deadline-box > div { flex: 1 1 160px; }
+.app-worker .deadline-box small { font-size: .73rem; line-height: 1.5; }
+.app-worker .deadline-box strong { font-size: .88rem; }
+.app-worker .deadline-box > time { margin-left: 0; font-size: 1.65rem; width: 100%; padding-left: 31px; }
+.app-worker .claim-description { font-size: .9rem; }
+.app-worker #worker-available h3 { margin-top: 12px; font-size: 1.1rem; font-weight: 650; line-height: 1.35; }
+.app-worker #worker-available article > p { font-size: .85rem; color: #51646a; line-height: 1.6; margin-block: 10px 16px; }
+.app-worker #worker-available article > .btn { min-height: 52px; width: 100%; }
+.app-worker .report-form { margin-top: 20px; }
+.worker-tabs { display: flex; justify-content: center; gap: 8px; position: fixed; bottom: 0; left: 0; right: 0; z-index: 8; background: white; border-top: 1px solid #dce5e2; padding: 8px 16px max(8px, env(safe-area-inset-bottom)); }
+.worker-tabs a { display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 5px; min-height: 52px; width: min(24%, 140px); border-radius: 8px; color: #51646a; font-size: .75rem; font-weight: 600; }
+.worker-tabs a:hover, .worker-tabs a:focus-visible { background: #e4f2ee; color: #0a7169; }
+.app-worker :is(#worker-jobs, #worker-available, #worker-agenda, #mapa-operativo) { scroll-margin-top: 20px; }
+.app-worker .footer { margin-bottom: 90px; }
+html:has(.app-worker) { scroll-padding-bottom: 96px; }
+
+/* The conversation is the primary surface, with a clear handoff to office. */
+.whatsapp-workspace .message-grid { grid-template-columns: minmax(0, 1.6fr) minmax(260px, 1fr); }
+.whatsapp-workspace .chat-head { background: #102638; color: white; padding: 20px; }
+.whatsapp-workspace .chat-head small { color: #c4d5d9; }
+.chat-avatar { width: 40px; height: 40px; background: #a7ebd8; color: #102638; }
+.chat-simulation-label { margin-left: auto; font-size: .7rem; color: #c4d5d9; }
+.whatsapp-workspace .segmented { padding: 10px 14px; gap: 6px; }
+.whatsapp-workspace .segmented button { min-height: 44px; flex: 1; }
+.whatsapp-workspace .chat-log { height: clamp(360px, calc(100dvh - 420px), 620px); gap: 14px; padding: 24px; }
+.whatsapp-workspace .chat-log:has(.chat-empty) { height: 300px; }
+.whatsapp-workspace .chat-empty { gap: 18px; max-width: 34ch; font-size: .9rem; line-height: 1.65; }
+.whatsapp-workspace .bubble { padding: 12px 16px; border-radius: 14px; box-shadow: none; max-width: 90%; animation: message-arrival 200ms var(--ease); }
+.whatsapp-workspace .bubble.agent { border-bottom-left-radius: 3px; border-top-left-radius: 14px; }
+.whatsapp-workspace .bubble.client { border-bottom-right-radius: 3px; border-top-right-radius: 14px; }
+.whatsapp-workspace .bubble p { font-size: .94rem; line-height: 1.6; }
+.whatsapp-workspace .bubble strong { display: block; margin-bottom: 5px; font-size: .75rem; }
+.message-receipt { display: flex; justify-content: end; margin-top: 6px; }
+.whatsapp-location { margin-top: 16px; padding-top: 16px; border-top: 1px solid #c5d6ce; }
+.whatsapp-location .route-preview { height: 160px; object-fit: cover; }
+.whatsapp-location .actions { margin-top: 12px; }
+.whatsapp-workspace .chat-controls { padding: 16px; }
+.whatsapp-workspace .chat-controls input, .whatsapp-workspace .send-btn { min-height: 50px; }
+.whatsapp-workspace .chat-summary { border: 0; background: transparent; padding: 8px 0 24px 8px; }
+.chat-summary > h3 { font-size: 1.2rem; line-height: 1.35; margin-block: 16px; }
+@keyframes message-arrival { from { clip-path: inset(0 0 10%); transform: translateY(4px); } to { clip-path: inset(0); transform: translateY(0); } }
+@media (max-width: 1000px) {
+  .app-worker .worker-grid, .whatsapp-workspace .message-grid { grid-template-columns: minmax(0, 1fr); }
+  .whatsapp-workspace .chat-summary { padding-top: 20px; border-top: 1px solid #dce5e2; }
+}
+@media (max-width: 760px) {
+  .operations-table, .operations-table tbody, .operations-table tr, .operations-table th, .operations-table td { display: block; }
+  .operations-table thead { display: none; }
+  .operations-table th[scope=row] { width: 100%; padding: 18px 0 12px; border-bottom: 0; }
+  .operations-table td { padding: 6px 0; border-bottom: 0; }
+  .operations-table td[data-label]::before { content: attr(data-label) ' · '; color: #102638; font-weight: 600; }
+  .operations-table tr { padding-bottom: 12px; border-bottom: 1px solid #dce5e2; }
+  .app-worker .shell, .app-worker .header-layout.shell { width: calc(100% - 24px); }
+  .app-worker .header-layout { min-height: 56px; }
+  .app-worker .worker-workspace { padding-top: 18px; }
+  .app-worker .view-title { gap: 12px; padding-bottom: 16px; margin-bottom: 18px; align-items: start; }
+  .app-worker .view-title h1 { font-size: 1.55rem; margin-block: 0 6px; }
+  .app-worker .view-title p { display: none; }
+  .app-worker .worker-select select { min-height: 44px; font-size: .9rem; }
+  .app-worker .worker-select > .btn { font-size: .8rem; }
+  .app-worker .topnav.open { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .app-worker #worker-jobs > .panel-top { padding-block: 14px; margin-bottom: 18px; }
+  .app-worker .claim-heading { margin-top: 14px; }
+  .app-worker .claim-heading h2 { font-size: 1.3rem; }
+  .app-worker .worker-job .panel-top .status { font-size: .65rem; }
+  .app-worker .worker-job .panel-top .notice-tag { font-size: .67rem; }
+  .app-worker .worker-address { font-size: .85rem; margin-block: 8px 14px; }
+  .app-worker .deadline-box { padding: 12px; }
+  .app-worker .deadline-box > time { font-size: 1.5rem; }
+  .app-worker .worker-primary-actions > .btn { flex: 1 1 130px; font-size: .88rem; }
+  .operations-overview { gap: 20px; padding-block: 20px; }
+  .operations-overview > div { min-width: 130px; }
+  .operations-overview dt { font-size: .78rem; }
+  .operations-overview dd { font-size: 1.65rem; }
+  .operations-overview.compact > div { padding-block: 18px; }
+  .whatsapp-workspace .chat-log { padding: 16px; min-height: 320px; }
+  .whatsapp-workspace .chat-log:has(.chat-empty) { height: 280px; min-height: 280px; }
+  .whatsapp-workspace .chat-head { padding: 16px; }
+  .whatsapp-workspace .chat-head h2 { font-size: .95rem; }
+  .whatsapp-workspace .bubble { max-width: 94%; padding: 12px; }
+  .whatsapp-workspace .bubble p { font-size: .9rem; }
+  .chat-simulation-label { font-size: .65rem; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .whatsapp-workspace .bubble { animation: none; }
+  .map-van { transition: none; }
+}

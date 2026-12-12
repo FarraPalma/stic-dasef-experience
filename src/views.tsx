@@ -347,7 +347,7 @@ export function Office() {
         {state.type === 'diy' && <RouteComparison state={state} workspace={workspace} />}
       </section>
       <Progress state={state} />
-      <section className="panel side-panel office-agenda"><div className="panel-heading"><CalendarDays size={21} /><div><h2>Agenda operativa</h2><p>Intervenciones y recorridos · diciembre de 2026</p></div></div><Agenda workspace={workspace} /></section>
+      <section className="panel side-panel office-agenda" id="office-agenda"><div className="panel-heading"><CalendarDays size={21} /><div><h2>Agenda operativa</h2><p>Intervenciones y recorridos · diciembre de 2026</p></div></div><Agenda workspace={workspace} /></section>
     </div>
     </div>
     <LiveMap />
@@ -374,7 +374,7 @@ function MessageList({ state, recipient }: { state: Demo; recipient: 'client' | 
   return <div className="chat-log" role="log" aria-label="Mensajes">
     {!messages.length && <div className="chat-empty"><MessageCircle size={28} /><p>{recipient === 'manager' ? 'El responsable recibirá el resumen al finalizar o un aviso si hay una incidencia.'
       : recipient === 'worker' ? 'Los avisos al trabajador aparecerán aquí.' : state.type === 'guard' ? 'La conversación se inicia cuando el trabajador acepta la guardia.'
-      : 'La conversación se inicia al aceptar el aviso en oficina.'}</p></div>}
+      : 'La conversación se inicia al aceptar el aviso en oficina.'}</p><a className="btn btn-primary" href="/demo/oficina">Abrir aviso en oficina <ArrowRight size={16} /></a></div>}
     {messages.map((message, i) => <div key={i} className={'bubble ' + (message.from === 'client' ? 'client' : 'agent')}>
       <strong>{message.from === 'client' ? notices[state.type].customer : message.to ? 'Asistente DASEF → ' + workerName(message.to) : message.from === 'manager' ? 'Asistente DASEF → Responsable' : 'Asistente DASEF'}</strong><p>{message.text}</p>
       {message.from === 'worker' && message.to && <div className="whatsapp-location">
@@ -387,7 +387,7 @@ function MessageList({ state, recipient }: { state: Demo; recipient: 'client' | 
         <div className="actions"><a className="btn btn-light" href={'/demo/trabajador?aviso=' + state.type + '&trabajador=' + message.to + '&ubicacion=1'} onClick={() => dispatch({ type: 'select', notice: state.type })}>Consultar ubicación</a>
           <a className="btn btn-primary" href={'/demo/trabajador?aviso=' + state.type + '&trabajador=' + message.to} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención</a></div>
       </div>}
-      <CheckCheck size={15} aria-hidden="true" />
+      <span className="message-receipt"><CheckCheck size={15} aria-hidden="true" /><span className="sr-only">Mensaje simulado</span></span>
     </div>)}
     <div ref={bottom} />
   </div>
@@ -403,7 +403,7 @@ function Conversation({ state }: { state: Demo }) {
     setReply('')
   }
   return <section className="panel chat" aria-label="Simulador de conversación">
-    <div className="chat-head"><span className="tile-icon"><MessageCircle /></span><div><h2>{recipient === 'client' ? notice.customer : recipient === 'manager' ? 'Notificaciones al responsable' : 'Notificaciones al trabajador'}</h2><small>{recipient === 'client' ? 'Cliente · ' + notice.phone : 'Avisos de intervención'}</small></div></div>
+    <div className="chat-head"><span className="avatar chat-avatar">{recipient === 'client' ? notice.customer.split(' ').map(word => word[0]).slice(0, 2).join('') : 'DA'}</span><div><h2>{recipient === 'client' ? notice.customer : recipient === 'manager' ? 'Notificaciones al responsable' : 'Notificaciones al trabajador'}</h2><small>{recipient === 'client' ? 'Cliente · ' + notice.phone : 'Avisos de intervención'}</small></div><span className="chat-simulation-label">Simulación</span></div>
     <div className="segmented" aria-label="Conversaciones"><button type="button" aria-pressed={recipient === 'client'} onClick={() => setRecipient('client')}>Cliente</button><button type="button" aria-pressed={recipient === 'worker'} onClick={() => setRecipient('worker')}>Trabajador</button>
       {state.type === 'guard' && <button type="button" aria-pressed={recipient === 'manager'} onClick={() => setRecipient('manager')}>Responsable</button>}
     </div>
@@ -423,7 +423,7 @@ export function WhatsApp() {
   const notice = notices[state.type]
   const slot = state.appointment ?? state.offer
   const priority = isPriority(state.type)
-  return <main className="shell workspace">
+  return <main className="shell workspace whatsapp-workspace">
     <PageTitle title="WhatsApp" detail="Sigue el contacto con el cliente y las notificaciones al trabajador." action={<Status state={state} />} />
     <NoticePicker type={state.type} />
     <div className="office-grid message-grid">
@@ -445,22 +445,26 @@ function WorkerJob({ state, worker, workspace, now }: { state: Demo; worker: Wor
   const slot = state.appointment
   const next = nextStep(state)
   const awaiting = state.phase === 'awaitGuard'
-  return <article className={'field-job notice-' + state.type}>
-    <div className="panel-top"><TypeTag type={state.type} /><Status state={state} /></div>
-    <div className="claim-heading"><span className="tile-icon"><Droplets size={23} /></span><div><h2>{notice.title}</h2><p>{notice.id} · {notice.customer}</p></div></div>
+  const closing = state.phase === 'pendingClose'
+  const context = <>
     <Deadline state={state} workspace={workspace} now={now} />
     {slot && <Appointment slot={slot} arrival={isPriority(state.type)} />}
-    <p className="worker-address"><MapPin size={19} /> {notice.address} · {notice.area}</p>
     <p className="claim-description">{notice.description}</p>
-    {awaiting && <><p className="muted">Responde en {remainingText(state.responseBy! - now)}. Tu turno autoriza la intervención.</p>
-      <div className="actions priority-controls">
+    {slot && <Timings state={state} />}
+  </>
+  return <article className={'field-job worker-job notice-' + state.type + ' worker-job-' + state.phase}>
+    <div className="panel-top"><TypeTag type={state.type} /><Status state={state} /></div>
+    <div className="claim-heading"><div><h2>{notice.title}</h2><p>{notice.id} · {notice.customer}</p></div></div>
+    <p className="worker-address"><MapPin size={19} /> {notice.address} · {notice.area}</p>
+    {awaiting && <><Deadline state={state} workspace={workspace} now={now} /><p className="guard-response">Responde en <strong>{remainingText(state.responseBy! - now)}</strong>. Tu turno autoriza la intervención.</p>
+      <div className="actions priority-controls worker-primary-actions">
         <button className="btn btn-primary" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: true })}>Aceptar guardia</button>
         <button className="btn btn-danger" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: false })}>Rechazar guardia</button>
-      </div></>}
+      </div><p className="claim-description">{notice.description}</p></>}
     {!slot && state.reservedBy === worker && <a className="btn btn-light" href="/demo/whatsapp">Concertar cita por WhatsApp</a>}
-    {slot && <Timings state={state} />}
     {slot && next && <button className="btn btn-primary worker-action" onClick={() => caseAction(state.type, { type: 'advance', actor: worker })}>{next.label} <ArrowRight size={18} /></button>}
-    {state.phase === 'pendingClose' && <ReportForm state={state} worker={worker} />}
+    {closing && <ReportForm state={state} worker={worker} />}
+    {closing ? <details className="worker-context"><summary>Datos y tiempos de la intervención</summary>{context}</details> : !awaiting && context}
     <Report state={state} />
     {state.phase === 'finished' && <div className="inline-notice" role="status"><CircleCheck size={20} /> Oficina ya tiene el estado actualizado.</div>}
   </article>
@@ -474,18 +478,16 @@ export function Worker() {
   const [selected, setSelected] = useState<WorkerId>(() => { const query = new URLSearchParams(location.search).get('trabajador'); return workers.find(item => item.id === query)?.id ?? assigned ?? workers[0].id })
   const jobs = Object.values(workspace.cases).filter(state => canSeeJob(state, selected))
     .sort((a, b) => Number(a.type !== active.type) - Number(b.type !== active.type))
-  return <main className="shell workspace">
+  return <main className="shell workspace worker-workspace">
     <PageTitle title="App del trabajador" detail="Consulta tu jornada y registra el avance de las visitas."
       action={<div className="worker-select"><a className="btn btn-light" href="#mapa-operativo"><MapPin size={17} /> Ver mapa</a><UserRound size={17} /><label className="sr-only" htmlFor="field-worker">Trabajador</label><select id="field-worker" value={selected} onChange={event => setSelected(event.target.value as WorkerId)}>{workers.map(person => <option value={person.id} key={person.id}>{person.name}</option>)}</select></div>} />
     <div className="office-grid worker-grid">
-      <section className="panel claim-panel"><div className="panel-top"><span className="eyebrow"><Smartphone size={16} /> Intervenciones y alertas</span></div>
+      <section id="worker-jobs" className="panel claim-panel"><div className="panel-top"><span className="eyebrow"><Smartphone size={16} /> Intervenciones y alertas</span></div>
         <div className="field-list">{jobs.map(state => <WorkerJob key={state.type} state={state} worker={selected} workspace={workspace} now={now} />)}</div>
         {!jobs.length && <div className="worker-empty"><CalendarDays size={34} /><h2>Sin nuevas intervenciones</h2><p>Las visitas aparecerán cuando oficina confirme la asignación para {workerName(selected)}.</p></div>}
       </section>
-      <section className="panel side-panel"><div className="panel-heading"><CalendarDays size={22} /><div><h2>Mi agenda</h2><p>Diciembre de 2026</p></div></div><Agenda workspace={workspace} worker={selected} /></section>
-    </div>
-    <section className="panel side-panel notice-inbox" aria-label="Siniestros disponibles"><h2>Siniestros disponibles</h2>
-      <div className="field-list">{!Object.values(workspace.cases).some(state => canClaim(workspace, state, selected, now)) && <p className="muted">No hay siniestros compatibles disponibles. Consulta tus intervenciones y tu agenda.</p>}{Object.values(workspace.cases).filter(state => canClaim(workspace, state, selected, now)).map(state => {
+    <section id="worker-available" className="panel side-panel notice-inbox" aria-label="Siniestros disponibles"><h2>Siniestros disponibles</h2>
+      <div className="field-list">{!Object.values(workspace.cases).some(state => canClaim(workspace, state, selected, now)) && <p className="muted">No hay siniestros compatibles disponibles. Consulta tus intervenciones y tu agenda.</p>}{Object.values(workspace.cases).filter(state => canClaim(workspace, state, selected, now)).sort((a, b) => Number(isPriority(b.type)) - Number(isPriority(a.type))).map(state => {
         const trip = approach(workspace, state, selected, now)
         return <article className={'field-job notice-' + state.type} key={state.type}><TypeTag type={state.type} />
           <h3>{notices[state.type].title}</h3><p>{notices[state.type].address} · {state.duration} min · {trip.km} km · Trayecto estimado {trip.eta} min</p>
@@ -494,6 +496,9 @@ export function Worker() {
         </article>
       })}</div>
     </section>
+      <section id="worker-agenda" className="panel side-panel worker-agenda"><div className="panel-heading"><CalendarDays size={22} /><div><h2>Mi agenda</h2><p>Diciembre de 2026</p></div></div><Agenda workspace={workspace} worker={selected} /></section>
+    </div>
     <LiveMap worker={selected} />
+    <nav className="worker-tabs" aria-label="Navegación de la jornada"><a href="#worker-jobs"><Smartphone size={20} />Trabajo</a><a href="#worker-available"><BellRing size={20} />Avisos</a><a href="#worker-agenda"><CalendarDays size={20} />Agenda</a><a href="#mapa-operativo"><MapPin size={20} />Mapa</a></nav>
   </main>
 }

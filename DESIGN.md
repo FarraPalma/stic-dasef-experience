@@ -5,8 +5,10 @@ Amplificación visual con Impeccable sobre la identidad existente. La portada pr
 ## Modos y prioridades
 
 - Inicio: Persuade. Fotografía del técnico a todo el ancho, con velo azul para la lectura, titular de hasta 6 rem y acento menta en «intervención». Conservar las entradas a presentación y oficina. El aviso blanco sobre la fotografía consulta el estado real del siniestro normal en la demo y abre ese expediente. Los tres accesos operativos se presentan como filas amplias junto al texto introductorio.
-- Presentación: Experience. Titular protagonista, avance manual, contexto de diapositiva junto a los controles y soporte de pantalla completa y movimiento reducido.
-- Oficina, trabajador, dirección y mapa: Operate. Navegación lateral azul persistente a partir de 1100 px, con iconos y selección turquesa; en pantallas menores, cabecera azul y menú desplegable. Oficina presenta la bandeja junto al expediente en escritorio, con desplazamiento propio para la lista. Trabajador abre con intervenciones y alertas. Los expedientes usan una cabecera azul para identificar el aviso y el estado. El mapa continúa disponible en la página y mediante «Ver mapa». Dirección y DASEF Live conservan la flota como vista principal.
+- Presentación: Experience. Escenas cinematográficas variadas sobre la identidad existente: fotografía, conexión entre roles, agenda, vista móvil, contraste entre urgencia y guardia, recorrido y conversación. Una idea principal por escena; el texto comercial completo y los puntos originales permanecen en notas del presentador. Avance manual, pantalla completa y controles siempre accesibles en móvil. Configurar la secuencia en `src/slides.ts`.
+- Trabajador: Operate móvil. Cabecera compacta, navegación inferior Trabajo/Avisos/Agenda/Mapa y menú general desplegable. La aceptación de guardia y el siguiente paso de la intervención preceden a la información secundaria. Los avisos disponibles se sitúan antes de la agenda y muestran primero los urgentes compatibles, sin cambiar sus condiciones de acceso. Al finalizar el trabajo, el parte es la tarea principal; el detalle de tiempos se conserva en un desplegable.
+- Oficina, dirección y mapa: Operate empresarial. Navegación lateral azul persistente a partir de 1100 px; cabecera y menú en pantallas menores. Oficina conserva bandeja y expediente en paralelo. Dirección presenta sus conteos reales antes del mapa y un histórico tabular con acceso al expediente y a los partes. El mapa conserva las posiciones simuladas, rutas y filtros, con marcadores compactos y leyenda separada de flota.
+- WhatsApp: Operate conversacional. Conversación como superficie principal; iniciales del interlocutor, contexto de simulación, bocadillos legibles y respuestas rápidas. El estado vacío incluye el acceso al aviso en oficina. No añadir mensajes, fechas o confirmaciones que no existan en el circuito.
 
 ## Sistema visual
 
@@ -25,7 +27,9 @@ Amplificación visual con Impeccable sobre la identidad existente. La portada pr
 - Filtros de mapa alineados en columnas; en móvil, fecha y trabajador ocupan una fila completa. No recortar controles dentro de paneles.
 - Navegación móvil de dos columnas con estado expandido, cierre con Escape y devolución del foco al botón.
 - Enlace inicial «Saltar al contenido», foco visible, selección y cursor con colores de marca.
-- Una entrada animada para el contenido de cada diapositiva; respetar `prefers-reduced-motion`.
+- Una entrada de contenido de 650 ms con revelado acotado y desaceleración por escena manual; llegada de mensajes de 200 ms. Sin esperas de interacción ni secuencias automáticas. Con movimiento reducido, eliminar el movimiento espacial; la representación del mapa se actualiza al cambiar la operativa y los relojes de negocio siguen contando.
+- Tiempos: resumen visible y registro completo desplegable; impresión y descarga del parte conservan todos los tiempos.
+- Parte: agrupar informe/resultado, evidencias y conformidad. Mantener las validaciones existentes y permitir recuperar el borrador por aviso y trabajador en `sessionStorage` de la misma pestaña, incluidas fotos y firma. No es un envío ni un cierre automático. Mostrar fallo de guardado si el navegador rechaza el almacenamiento.
 - Mantener el texto en español, los datos ficticios, las condiciones comerciales y las reglas de negocio documentadas en `AGENTS.md`.
 
 ## Verificación
