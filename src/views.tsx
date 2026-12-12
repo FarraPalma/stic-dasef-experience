@@ -327,7 +327,8 @@ export function Office() {
     <PageTitle title="Centro de operaciones" detail="Gestiona los avisos desde la entrada hasta el cierre."
       action={<div className="actions"><a className="btn btn-light" href="#mapa-operativo"><MapPin size={17} /> Ver mapa</a><button className="btn btn-light" onClick={() => reset.current?.showModal()}><RotateCcw size={17} /> Reiniciar demo</button></div>} />
     <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se reiniciarán los cinco avisos y sus relojes en este navegador.</p><div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div></form></dialog>
-    <Inbox workspace={workspace} now={now} onSelect={() => details.current?.scrollIntoView({ block: 'nearest' })} />
+    <div className="operations-desk">
+    <Inbox workspace={workspace} now={now} onSelect={() => details.current?.scrollIntoView({ block: 'start' })} />
     <div className="office-grid">
       <section ref={details} className={'panel claim-panel notice-panel notice-' + state.type} aria-labelledby="claim-heading">
         <div className="panel-top"><span className="eyebrow"><ClipboardList size={15} /> {notice.id}</span><Status state={state} /></div>
@@ -347,6 +348,7 @@ export function Office() {
       </section>
       <Progress state={state} />
       <section className="panel side-panel office-agenda"><div className="panel-heading"><CalendarDays size={21} /><div><h2>Agenda operativa</h2><p>Intervenciones y recorridos · diciembre de 2026</p></div></div><Agenda workspace={workspace} /></section>
+    </div>
     </div>
     <LiveMap />
   </main>

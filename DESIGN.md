@@ -1,12 +1,12 @@
 # STIC DASEF · Criterios de interfaz
 
-Refinamiento con Impeccable sobre la identidad existente. La portada presenta la experiencia comercial; la presentación acompaña una reunión manual; las demos permiten operar con cinco avisos ficticios y estado local compartido.
+Amplificación visual con Impeccable sobre la identidad existente. La portada presenta la experiencia comercial; la presentación acompaña una reunión manual; las demos permiten operar con cinco avisos ficticios y estado local compartido.
 
 ## Modos y prioridades
 
-- Inicio: Persuade. Mantener el titular, la fotografía del técnico y la entrada a presentación y oficina. Los tres accesos operativos comparten una franja con separadores, sin contenedores independientes.
+- Inicio: Persuade. Fotografía del técnico a todo el ancho, con velo azul para la lectura, titular de hasta 6 rem y acento menta en «intervención». Conservar las entradas a presentación y oficina. El aviso blanco sobre la fotografía consulta el estado real del siniestro normal en la demo y abre ese expediente. Los tres accesos operativos se presentan como filas amplias junto al texto introductorio.
 - Presentación: Experience. Titular protagonista, avance manual, contexto de diapositiva junto a los controles y soporte de pantalla completa y movimiento reducido.
-- Oficina, trabajador, dirección y mapa: Operate. Priorizar tareas y legibilidad. Oficina abre con bandeja y expediente; trabajador abre con intervenciones y alertas. El mapa continúa disponible en la página y mediante «Ver mapa». Dirección y DASEF Live conservan la flota como vista principal.
+- Oficina, trabajador, dirección y mapa: Operate. Navegación lateral azul persistente a partir de 1100 px, con iconos y selección turquesa; en pantallas menores, cabecera azul y menú desplegable. Oficina presenta la bandeja junto al expediente en escritorio, con desplazamiento propio para la lista. Trabajador abre con intervenciones y alertas. Los expedientes usan una cabecera azul para identificar el aviso y el estado. El mapa continúa disponible en la página y mediante «Ver mapa». Dirección y DASEF Live conservan la flota como vista principal.
 
 ## Sistema visual
 

@@ -2,11 +2,14 @@ import { useEffect, useState, type MouseEvent, type ReactNode } from 'react'
 import { createRoot } from 'react-dom/client'
 import {
   ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, LayoutDashboard, Maximize, Menu,
-  MapPin, MessageCircle, Smartphone, X,
+  CircleCheck, ClipboardList, House, MapPin, MessageCircle, Smartphone, X,
 } from 'lucide-react'
 import { Direction, LivePage } from './live'
 import { Office, WhatsApp, Worker } from './views'
 import { pendingViews, presentationSettings, slides } from './slides'
+import { labels } from './demo'
+import { notices } from './scenarios'
+import { dispatch, useDemo } from './store'
 import './styles.css'
 
 const demoLinks = [
@@ -24,7 +27,7 @@ function Brand() {
 
 function Header({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
-  const links = [{ href: '/', name: 'Inicio' }, { href: '/presentacion', name: 'Presentación' }, ...demoLinks, { href: '/demo/direccion', name: 'Dirección' }, { href: '/live', name: 'DASEF Live' }]
+  const links = [{ href: '/', name: 'Inicio', icon: House }, { href: '/presentacion', name: 'Presentación', icon: Clapperboard }, ...demoLinks, { href: '/demo/direccion', name: 'Dirección', icon: ClipboardList }, { href: '/live', name: 'DASEF Live', icon: MapPin }]
   useEffect(() => {
     function dismiss(event: KeyboardEvent) {
       if (event.key === 'Escape' && open) {
@@ -39,27 +42,37 @@ function Header({ path }: { path: string }) {
     <Brand />
     <button className="icon-btn menu-toggle" type="button" aria-controls="main-navigation" aria-expanded={open} aria-label={open ? 'Cerrar navegación' : 'Abrir navegación'} onClick={() => setOpen(!open)}>{open ? <X /> : <Menu />}</button>
     <nav id="main-navigation" className={open ? 'topnav open' : 'topnav'} aria-label="Navegación principal">
-      {links.map(({ href, name }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setOpen(false)}>{name}</a>)}
+      {links.map(({ href, name, icon: Icon }) => <a key={href} href={href} aria-current={path === href ? 'page' : undefined} onClick={() => setOpen(false)}><Icon size={18} aria-hidden="true" /><span>{name}</span>{path === href && <span className="nav-current" aria-hidden="true" />}</a>)}
     </nav>
     <span className="header-demo"><i /> Demostración</span>
   </div></header>
 }
 
 function Home() {
-  return <main className="shell home">
+  const workspace = useDemo()
+  const state = workspace.cases.normal
+  const notice = notices.normal
+  return <main className="home">
     <section className="hero">
-      <div className="hero-content">
-        <h1>Del aviso a la<br className="wide-break" /> intervención.</h1>
+      <div className="hero-image" aria-hidden="true" />
+      <div className="shell hero-layout"><div className="hero-content">
+        <h1>Del aviso<br /> a la <span>intervención.</span></h1>
         <p className="hero-copy">Una plataforma para coordinar a oficina, trabajadores y clientes, con WhatsApp como canal de comunicación.</p>
         <div className="flex flex-wrap gap-3">
           <a className="btn btn-mint" href="/presentacion"><Clapperboard size={18} /> Iniciar presentación <ArrowRight size={17} /></a>
           <a className="btn btn-ghost" href="/demo/oficina">Ir a la demo <ArrowDownRight size={17} /></a>
         </div>
+        <div className="hero-flow" aria-label="Operación conectada"><a href="/demo/oficina"><LayoutDashboard size={17} /> Oficina</a><ArrowRight size={15} /><a href="/demo/whatsapp"><MessageCircle size={17} /> WhatsApp</a><ArrowRight size={15} /><a href="/demo/trabajador"><Smartphone size={17} /> Trabajador</a></div>
       </div>
-      <div className="hero-image"><div className="hero-caption"><span>STIC para Grupo DASEF</span><strong>Una operación conectada.</strong><span>Oficina <ArrowRight size={14} /> Trabajador <ArrowRight size={14} /> Cliente</span></div></div>
+      <a className="hero-case" href="/demo/oficina" onClick={() => dispatch({ type: 'select', notice: 'normal' })} aria-label={'Abrir aviso de demostración ' + notice.id}>
+        <div className="hero-case-top"><span><span className="case-dot" /> Aviso de demostración</span><ArrowDownRight size={20} /></div>
+        <h2>{notice.title}</h2><p>{notice.customer} · {notice.area}</p>
+        <div className="hero-case-status"><CircleCheck size={18} /><span>{labels[state.phase]}</span></div>
+        <div className="hero-case-bottom"><span>{notice.id}</span><strong>Abrir expediente <ArrowRight size={16} /></strong></div>
+      </a></div>
     </section>
-    <section className="home-demo" aria-labelledby="demo-heading">
-      <div className="section-lead"><div><h2 id="demo-heading">Cinco avisos, tres vistas</h2><p>El estado de cada aviso se comparte entre las tres vistas.</p></div><a className="text-link" href="/live"><MapPin size={17} /> Ver flota y recorridos <ArrowRight size={16} /></a></div>
+    <section className="shell home-demo" aria-labelledby="demo-heading">
+      <div className="section-lead"><div><h2 id="demo-heading">Cinco avisos.<br /><span>Una operación conectada.</span></h2><p>Oficina, trabajador y cliente. El estado de cada aviso se comparte entre las tres vistas.</p></div><a className="text-link" href="/live"><MapPin size={17} /> Ver flota y recorridos <ArrowRight size={16} /></a></div>
       <div className="home-grid">{demoLinks.map(({ href, title, description, icon: Icon }) =>
         <a className="home-card" key={href} href={href}><span className="tile-icon"><Icon size={22} /></span><span><strong>{title}</strong><small>{description}</small></span><ArrowRight className="card-arrow" size={18} /></a>
       )}</div>
@@ -173,7 +186,7 @@ function App() {
     setUrl(location.pathname + location.search)
     window.scrollTo(0, 0)
   }
-  return <div onClick={navigate} className="app">
+  return <div onClick={navigate} className={'app ' + (path === '/' ? 'app-home' : path.startsWith('/demo/') || path === '/live' ? 'app-operations' : 'app-presentation')}>
     <a className="skip-link" href="#contenido">Saltar al contenido</a>
     <Header path={path} />
     {storageError && <p className="shell error" role="alert">No se pudo guardar el último cambio en este navegador. Descarga el parte antes de recargar la página.</p>}
