@@ -4,6 +4,7 @@ import {
   ArrowDownRight, ArrowLeft, ArrowRight, Clapperboard, LayoutDashboard, Maximize, Menu,
   MessageCircle, Smartphone, X,
 } from 'lucide-react'
+import { Direction, LivePage } from './live'
 import { Office, WhatsApp, Worker } from './views'
 import { pendingViews, presentationSettings, slides } from './slides'
 import './styles.css'
@@ -136,18 +137,23 @@ function viewFor(path: string): ReactNode {
     case '/demo/oficina': return <Office />
     case '/demo/trabajador': return <Worker />
     case '/demo/whatsapp': return <WhatsApp />
-    case '/demo/direccion': case '/stic': case '/live': return <Placeholder path={path} />
+    case '/demo/direccion': return <Direction />
+    case '/live': return <LivePage />
+    case '/stic': return <Placeholder path={path} />
     default: return <main className="shell"><div className="placeholder panel"><h1>Página no encontrada</h1><a className="btn btn-primary" href="/">Volver al inicio</a></div></main>
   }
 }
 
 function App() {
+  const [storageError, setStorageError] = useState(false)
   const [url, setUrl] = useState(location.pathname + location.search)
   const path = url.split('?')[0].replace(/\/$/, '') || '/'
   useEffect(() => {
     const pop = () => setUrl(location.pathname + location.search)
+    const storage = () => setStorageError(true)
+    window.addEventListener('dasef-storage-error', storage)
     window.addEventListener('popstate', pop)
-    return () => window.removeEventListener('popstate', pop)
+    return () => { window.removeEventListener('popstate', pop); window.removeEventListener('dasef-storage-error', storage) }
   }, [])
   function navigate(event: MouseEvent) {
     if (event.defaultPrevented || event.button || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return
@@ -161,8 +167,9 @@ function App() {
   }
   return <div onClick={navigate} className="app">
     <Header path={path} />
-    <div className="app-main" key={path}>{viewFor(path)}</div>
-    <footer className="shell footer"><span>STIC DASEF Experience</span><nav aria-label="Rutas futuras"><a href="/stic">Presentadores</a><a href="/live">Multidispositivo</a></nav></footer>
+    {storageError && <p className="shell error" role="alert">No se pudo guardar el último cambio en este navegador. Descarga el parte antes de recargar la página.</p>}
+    <div className="app-main" key={url}>{viewFor(path)}</div>
+    <footer className="shell footer"><span>STIC DASEF Experience</span><nav aria-label="Rutas futuras"><a href="/stic">Presentadores</a><a href="/live">DASEF Live</a></nav></footer>
   </div>
 }
 

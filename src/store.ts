@@ -1,8 +1,8 @@
 import { useSyncExternalStore } from 'react'
-import { deadline, initialWorkspace, reduceDemo, type Action, type Demo, type Workspace, type WorkspaceAction } from './demo'
-import type { NoticeType } from './scenarios'
+import { deadline, guardTickDue, initialWorkspace, reduceDemo, type Action, type Demo, type Workspace, type WorkspaceAction } from './demo'
+import { defaultGuard, type NoticeType } from './scenarios'
 
-const key = 'stic-dasef-demo-v2'
+const key = 'stic-dasef-demo-v3'
 const listeners = new Set<() => void>()
 const clockListeners = new Set<() => void>()
 let raw: string | null = null
@@ -31,12 +31,23 @@ function save(next: Workspace) {
     localStorage.setItem(key, serialized)
     raw = serialized
   } catch {
-    // Conserva el estado en memoria si no se puede guardar.
+    window.dispatchEvent(new CustomEvent('dasef-storage-error'))
   }
 }
 
 function migrate() {
   try {
+    const previous = JSON.parse(localStorage.getItem('stic-dasef-demo-v2') ?? 'null') as Workspace | null
+    if (previous?.cases?.guard && previous.guard) {
+      const guard = { ...defaultGuard, ...previous.guard }
+      const old = previous.cases.guard
+      const fresh = initialWorkspace(now, guard).cases.guard
+      const updated = old.appointment || old.phase === 'rejected'
+        ? { ...old, guardWorker: old.appointment?.worker, responseBy: undefined }
+        : fresh
+      state = { ...previous, guard, cases: { ...previous.cases, guard: updated } }
+      return
+    }
     const legacy = JSON.parse(localStorage.getItem('stic-dasef-demo-v1') ?? 'null') as Partial<Demo> | null
     if (!legacy?.phase || !legacy.messages || legacy.phase === 'incoming' && !legacy.calls && legacy.worker === 'auto' && legacy.duration === 45) return
     const normal = {
@@ -83,7 +94,7 @@ function updateClock() {
   now = Date.now()
   clockListeners.forEach(listener => listener())
   const guard = state.cases.guard
-  if (guard.responseBy !== undefined && guard.responseBy <= now ||
+  if (guardTickDue(guard, state, now) || (guard.summaryDueAt !== undefined && !guard.summarySentAt && now >= guard.summaryDueAt) ||
     Object.values(state.cases).some(item => !item.deadlineLogged && item.arrivedAt === undefined && item.closedAt === undefined &&
       now >= (deadline(item) ?? Infinity))) dispatch({ type: 'tick' })
 }

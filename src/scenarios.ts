@@ -61,9 +61,11 @@ export const directHistory = [
 export const days = [
   { label: 'Lunes 14 de diciembre', short: 'Lun 14' },
   { label: 'Martes 15 de diciembre', short: 'Mar 15' },
+  { label: 'Miércoles 16 de diciembre', short: 'Mié 16' },
 ] as const
 
-export type Day = 0 | 1
+export type Day = 0 | 1 | 2
+export const appointmentDays = days.slice(0, 2)
 export const time = (minutes: number) => `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`
 export const durations = [15, 30, 45, 60, 75, 90, 105, 120]
 export const shift = { from: 540, until: 1080 }
@@ -93,11 +95,24 @@ export const stops: Stop[] = [
   { id: 'VIS-204', worker: 'elena', day: 1, start: 600, duration: 120, area: 'Algirós', location: [5, 5] },
 ]
 
-export type GuardSettings = { start: number; end: number; responseMinutes: number; primary: WorkerId }
-// Valores provisionales para la demostración comercial, sujetos a validación.
-export const defaultGuard: GuardSettings = { start: 22 * 60, end: 6 * 60, responseMinutes: 10, primary: 'marcos' }
-export const guardRoster = (settings: GuardSettings) => [settings.primary, ...workers.map(worker => worker.id).filter(id => id !== settings.primary)]
-export const guardReceipt = (settings: GuardSettings) => (settings.start + Math.min(30, Math.floor(((settings.end - settings.start + dayMinutes) % dayMinutes) / 2))) % dayMinutes
+export type GuardSettings = {
+  start: number; end: number; responseMinutes: number; primary: WorkerId; nextPrimary: WorkerId;
+  receiptDay: Day; backup: boolean; riskMinutes: number; summaryAt: number;
+}
+export const defaultGuard: GuardSettings = {
+  start: 22 * 60, end: 6 * 60, responseMinutes: 10, primary: 'marcos', nextPrimary: 'elena',
+  receiptDay: 0, backup: true, riskMinutes: 30, summaryAt: 8 * 60,
+}
+export const guardCalendar = (settings: GuardSettings) => appointmentDays.map((date, index) => {
+  const primary = index === 0 ? settings.primary : settings.nextPrimary
+  return { date, start: settings.start, end: settings.end, primary, backup: workers.find(worker => worker.id !== primary)!.id }
+})
+export const guardRoster = (settings: GuardSettings) => {
+  const turn = guardCalendar(settings)[settings.receiptDay]
+  return settings.backup ? [turn.primary, turn.backup] : [turn.primary]
+}
+export const guardReceipt = (settings: GuardSettings) => settings.receiptDay * dayMinutes + settings.start +
+  Math.min(20, Math.floor(((settings.end - settings.start + dayMinutes) % dayMinutes) / 2))
 export const minutes = 60_000
 export const priorities = { urgent: 240, guard: 180 } as const
 export const isPriority = (type: NoticeType): type is keyof typeof priorities => type === 'urgent' || type === 'guard'
