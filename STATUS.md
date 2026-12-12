@@ -6,7 +6,7 @@ Inicio local con `npm ci` y `npm run dev`. Compilación con `npm run build`. Net
 
 Compilación y recorrido verificados en Chromium. Se probaron las siete rutas, las 15 diapositivas, la vista móvil, la pantalla completa y el circuito completo, incluido el cambio de horario y el cierre en otra pestaña.
 
-La rama `main` del repositorio privado `FarraPalma/stic-dasef-experience` alimenta el [sitio de Netlify](https://stic-dasef-experience.netlify.app).
+La rama `main` del repositorio privado `FarraPalma/stic-dasef-experience` alimenta el [sitio de Netlify](https://stic-dasef-experience.netlify.app). El despliegue de producción está verificado. Netlify exige iniciar sesión para ver el sitio. Para compartir el enlace sin inicio de sesión, seleccionar `Public` en la visibilidad de este proyecto desde el [panel de Netlify](https://app.netlify.com/projects/stic-dasef-experience/configuration/general).
 
 ## Próximas entregas
 
