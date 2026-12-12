@@ -83,7 +83,8 @@ a, button, select, input { -webkit-tap-highlight-color: transparent; }
 
 .home { padding-bottom: 64px; }
 .hero { position: relative; isolation: isolate; overflow: hidden; background: var(--ink); color: white; }
-.hero-image { position: absolute; inset: 0; z-index: -2; background: #224151 url('/tecnico-dasef.webp') 75% 48% / cover no-repeat; }
+.hero-image { position: absolute; inset: 0; z-index: -2; background: #224151; }
+.hero-image img { width: 100%; height: 100%; object-fit: cover; object-position: 75% 48%; }
 .hero::before { content: ''; position: absolute; inset: 0; z-index: -1; background: linear-gradient(90deg, #102638 0%, #102638f5 30%, #102638b8 52%, #10263820 78%); }
 .hero-layout { display: grid; grid-template-columns: minmax(0, 1fr) 350px; align-items: end; gap: 48px; min-height: 700px; padding-block: 74px 48px; }
 .hero-content { align-self: center; }
@@ -294,8 +295,8 @@ select { padding-right: 28px; }
   .operations-desk .inbox-filters { display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 8px; }
   .operations-desk .inbox-filters select { width: 100%; min-width: 0; font-size: .77rem; }
   .operations-desk .inbox-filters > .muted { grid-column: 1 / -1; font-size: .71rem; margin-block: 4px; }
-  .operations-desk .inbox-list { max-height: calc(100dvh - 380px); overflow-y: auto; padding: 2px 5px 2px 2px; scrollbar-width: thin; }
-  .operations-desk .notice-row { display: flex; flex-direction: column; align-items: start; gap: 8px; padding: 14px 12px; position: relative; }
+  .operations-desk .inbox-list { grid-auto-rows: max-content; align-content: start; max-height: calc(100dvh - 380px); overflow-y: auto; padding: 2px 5px 2px 2px; scrollbar-width: thin; }
+  .operations-desk .notice-row { display: flex; flex-direction: column; flex-wrap: nowrap; align-items: start; gap: 8px; padding: 14px 12px; position: relative; }
   .operations-desk .notice-row > strong { order: 1; line-height: 1.45; font-size: .86rem; }
   .operations-desk .notice-row > small { order: 2; font-size: .68rem; }
   .operations-desk .notice-row > .status { order: 3; font-size: .65rem; max-width: 100%; }
@@ -318,7 +319,7 @@ select { padding-right: 28px; }
   .hero-layout { display: flex; flex-direction: column; align-items: stretch; gap: 48px; min-height: auto; padding-block: 48px 24px; }
   .hero-content { align-self: stretch; }
   .hero h1 { font-size: clamp(2.85rem, 9.5vw, 4.5rem); max-width: none; }
-  .hero-image { background-position: 70% top; background-size: auto 650px; }
+  .hero-image img { height: 650px; object-position: 70% top; }
   .hero::before { background: linear-gradient(180deg, #102638eb 0%, #102638c9 48%, #102638a3 70%, #102638 100%); }
   .hero-case { align-self: end; width: min(100%, 350px); }
   .hero-flow { margin-top: 24px; font-size: .72rem; gap: 10px; }

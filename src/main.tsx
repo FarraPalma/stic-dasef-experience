@@ -54,7 +54,7 @@ function Home() {
   const notice = notices.normal
   return <main className="home">
     <section className="hero">
-      <div className="hero-image" aria-hidden="true" />
+      <div className="hero-image" aria-hidden="true"><img src="/tecnico-dasef.webp" alt="" fetchPriority="high" /></div>
       <div className="shell hero-layout"><div className="hero-content">
         <h1>Del aviso<br /> a la <span>intervención.</span></h1>
         <p className="hero-copy">Una plataforma para coordinar a oficina, trabajadores y clientes, con WhatsApp como canal de comunicación.</p>
