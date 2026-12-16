@@ -171,7 +171,7 @@ function marker(data: CityMarker) {
     }
     group.add(new T.Mesh(new T.BufferGeometry(), color))
   }
-  return { group, tag, color, vehicle, labelHeight }
+  return { group, tag, color, vehicle, labelHeight, appearedAt: 0 }
 }
 
 export function CinematicCity({ frame, fallback }: { frame: CityFrame; fallback: ReactNode }) {
@@ -189,7 +189,7 @@ export function CinematicCity({ frame, fallback }: { frame: CityFrame; fallback:
     }
     const scene = new T.Scene()
     scene.background = new T.Color(0xe4e7de)
-    scene.fog = new T.Fog(0xe4e7de, 105, 235)
+    scene.fog = new T.Fog(0xe4e7de, 152, 300)
     const camera = new T.PerspectiveCamera(36, 1, .2, 300)
     camera.position.set(45, 80, 110)
     const look = new T.Vector3()
@@ -246,6 +246,7 @@ export function CinematicCity({ frame, fallback }: { frame: CityFrame; fallback:
         let entry = markers.get(item.id)
         if (!entry) {
           entry = marker(item)
+          entry.appearedAt = now
           entry.group.position.copy(world(item.point))
           markers.set(item.id, entry)
           scene.add(entry.group)
@@ -315,7 +316,15 @@ export function CinematicCity({ frame, fallback }: { frame: CityFrame; fallback:
       const ease = motion.matches ? 1 : 1 - Math.exp(-Math.min(now - last, 50) / 260)
       last = now
       const positions = new Map([...markers].map(([id, entry]) => [id, entry.group.position.clone()]))
-      for (const item of data.markers) markers.get(item.id)?.group.position.lerp(world(item.point), ease)
+      for (const item of data.markers) {
+        const entry = markers.get(item.id)
+        if (!entry) continue
+        entry.group.position.lerp(world(item.point), ease)
+        if (item.selected && !motion.matches) {
+          const landing = Math.min(1, (now - entry.appearedAt) / 650)
+          entry.group.position.y = 7 * (1 - landing) ** 2
+        }
+      }
       if (data.drive) {
         const [from, corner, to] = data.drive.points.map(point => world(point))
         const first = from.distanceTo(corner)

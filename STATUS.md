@@ -1,5 +1,13 @@
 # Estado
 
+## Demo guiada de avisos 3D · 16 de diciembre de 2026
+
+La portada y DASEF Live adoptan la estructura de `Demo_guiada_app_de_avisos_3D.html`: panorámica de la flota, entrada del aviso, reloj y cierre en la ciudad, pantalla de cada rol y guía fija con pasos y reproducción. Las dos vías de aceptación se usan en normal y urgente. La guardia conserva la aceptación por turno, y bricolaje y cliente propio conservan la coordinación de cita desde oficina.
+
+«Simular alerta» abre el aviso operativo. Los pasos de la reproducción se generan con el mismo reductor, con datos de ejemplo y sin escribir en el espacio de trabajo. Desde cualquier escena se puede volver al aviso y operar con los controles de oficina, WhatsApp, trabajador y parte. Agenda, flota, pendientes, histórico, guardias y la presentación siguen disponibles.
+
+Verificación en Chromium de siete recorridos guiados, reproducción y retorno al aviso, cinco circuitos completos con parte y sincronización, mapas, móvil y compilación de producción. Netlify sigue sujeto al límite de créditos de la cuenta.
+
 ## Refinamiento visual de la demo · 16 de diciembre de 2026
 
 - Ciudad 3D con asfalto, cruces, puentes, fachadas y furgonetas orientadas al trayecto. Cámara encuadrada con los puntos del aviso, etiquetas con separación y líneas guía, ruta activa con contorno y agenda discontinua. Guía, reloj e hitos integrados en el escenario.

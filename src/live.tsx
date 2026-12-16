@@ -1,8 +1,9 @@
 import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { FleetPanel, FleetMapLabel } from './fleet'
 import { ArrowRight, MapPin, Truck } from 'lucide-react'
-import { labels, remainingText, type Demo } from './demo'
+import { labels, type Demo } from './demo'
 import { approach, availability, canClaim, canSeeJob, workerPosition, workerStatus } from './field'
+import type { GuidedStep } from './guided-demo'
 import { calendar } from './planning'
 import { days, notices, noticeTypes, workerName, workers, time, type NoticeType, type Point, type WorkerId } from './scenarios'
 import { caseAction, dispatch, useClock, useDemo } from './store'
@@ -29,9 +30,11 @@ export function RoutePreview({ from, to }: { from: Point; to: Point }) {
   </svg>
 }
 
-export function LiveMap({ worker, renderCase, renderMilestones, shot, previewStep, onNotice, requestedNotice, renderCoordination, guidePanel }: {
+export function LiveMap({ worker, renderCase, renderMilestones, shot, previewStep, onNotice, requestedNotice, renderCoordination, replay, welcome, mapOverlay }: {
   worker?: WorkerId
-  guidePanel?: ReactNode
+  replay?: GuidedStep
+  welcome?: boolean
+  mapOverlay?: ReactNode
   renderCoordination?: (state: Demo, now: number) => ReactNode
   renderCase?: (state: Demo) => ReactNode
   renderMilestones?: (state: Demo, now: number) => ReactNode
@@ -40,8 +43,10 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
   onNotice?: (type: NoticeType) => void
   requestedNotice?: { type: NoticeType }
 }) {
-  const workspace = useDemo()
-  const now = useClock()
+  const liveWorkspace = useDemo()
+  const liveNow = useClock()
+  const now = replay?.now ?? liveNow
+  const workspace = replay?.workspace ?? liveWorkspace
   const visualNow = useVisualTime(workspace, now)
   const [selected, setSelected] = useState<NoticeType>(() => {
     const query = new URLSearchParams(location.search).get('aviso')
@@ -60,13 +65,14 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
     setPriority('all')
     setPerson('all')
   }, [requestedNotice])
-  const visible = Object.values(workspace.cases).filter(state =>
+  const visible = Object.values(liveWorkspace.cases).filter(state =>
     (!worker || canSeeJob(state, worker) || canClaim(workspace, state, worker, now)) &&
     (type === 'all' || state.type === type) && (status === 'all' || state.phase === status) &&
     (priority === 'all' || (priority === 'priority' ? ['urgent', 'guard'].includes(state.type) : !['urgent', 'guard'].includes(state.type))) &&
     (person === 'all' || (state.appointment?.worker ?? state.reservedBy ?? state.guardWorker) === person))
-  const state = visible.find(item => item.type === selected) ?? visible[0]
-  const activeType = state?.type
+  const liveState = visible.find(item => item.type === selected) ?? visible[0]
+  const activeType = liveState?.type
+  const state = activeType ? workspace.cases[activeType] : undefined
   useEffect(() => { if (activeType) onNotice?.(activeType) }, [activeType, onNotice])
   const fleet = workers.filter(item => (!worker || worker === item.id) && (person === 'all' || item.id === person))
   const ranking = state ? fleet.map(item => ({ ...item, ...approach(workspace, state, item.id, now), available: availability(workspace, state, item.id, now) }))
@@ -100,7 +106,7 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
       </svg>
       {!worker && <span className="city-office" style={markerPosition(office)}>Oficina</span>}
       <div className="city-legend"><span>Disponible</span><span>Ocupado</span><span>Aviso</span></div>
-      {visible.map(item => {
+      {(welcome || previewStep === 0 ? [] : replay && state ? [state] : visible).map(item => {
         const pos = notices[item.type].location
         return <button key={item.type} className={'map-pin notice-' + item.type + (state?.type === item.type ? ' selected' : '')}
           style={markerPosition(pos)}
@@ -160,25 +166,29 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
           from: returned ? destination : office, to: returned ? office : recipient, color: state.phase === 'finished' ? '#dfb713' : '#19b66b' }
       }
     }
-    if (state && destination && previewStep !== undefined) {
+    if (welcome) {
+      frame.markers = frame.markers.filter(item => !item.selected)
+      frame.lines = []
+      frame.message = undefined
+    }
+    if (state && destination && replay && previewStep !== undefined) {
       const technician = ranking.find(item => item.id === assigned) ?? ranking[0]
-      const origin = technician?.from
+      const origin = state.departurePoint ?? technician?.from
       if (previewStep === 0) frame.markers = frame.markers.filter(item => !item.selected)
       if (previewStep < 2) routes.splice(0, routes.length)
-      if (technician && origin && previewStep >= 3) {
+      if (technician && origin && previewStep > 1) {
         const path: Point[] = [origin, [destination[0], origin[1]], destination]
-        frame.focus = previewStep === 4 ? [(origin[0] + destination[0]) / 2, (origin[1] + destination[1]) / 2] : destination
-        if (previewStep === 4) {
-          routes.push({ id: 'preview-route', points: path, color: '#d5a900' })
+        frame.focus = replay.shot === 'route' ? [(origin[0] + destination[0]) / 2, (origin[1] + destination[1]) / 2] : destination
+        if (replay.shot === 'route') {
           frame.drive = { id: technician.id, points: path }
         }
-        if (previewStep === 3 || previewStep === 6) {
-          frame.message = { id: state.type + ':preview:' + previewStep, from: previewStep === 3 ? office : destination,
-            to: previewStep === 3 ? origin : office, color: previewStep === 3 ? '#19b66b' : '#dfb713' }
+        if (replay.role === 'chat' || state.phase === 'finished') {
+          frame.message = { id: state.type + ':preview:' + previewStep, from: state.phase === 'finished' ? destination : office,
+            to: state.phase === 'finished' ? office : origin, color: state.phase === 'finished' ? '#dfb713' : '#19b66b' }
         }
       }
     }
-    frame.lines = routes
+    if (!welcome) frame.lines = routes
   }
 
   return <section id="mapa-operativo" className={'panel side-panel live-panel city-panel' + (renderCase ? ' city-journey' : '')} aria-label="DASEF Live">
@@ -194,33 +204,30 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
     </div>
     </details>
     </div>
-    {state && renderCoordination && <>{renderCoordination(state, now)}{guidePanel}</>}
     <div className="live-grid">
       <div className="city-map-column">
         <div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
           {renderCase ? <Suspense fallback={<div className="cinematic-loading">{map}</div>}>
             <CinematicCity frame={frame} fallback={map} />
           </Suspense> : map}
+          {renderCase && <div className="cinematic-legend"><span>Libre</span><span>Ocupado</span><span>Aviso</span></div>}
+          {mapOverlay}
         </div>
-        {renderCase && <div className="cinematic-map-strip">
-          <div className="cinematic-legend"><span>Libre</span><span>Ocupado</span><span>Aviso</span></div>
-          {state && <div className="cinematic-clock"><strong>{remainingText((state.closedAt ?? now) - state.receivedAt)}</strong><span>Desde la recepción</span></div>}
-          {state && renderMilestones?.(state, now)}
-        </div>}
-        {(!state || !renderCoordination) && guidePanel}
       </div>
     <div className="map-selection">{state ? <>
       {!renderCase && picker}
-      <p>{notices[state.type].address} · {labels[state.phase]}</p>
+      {!welcome && !replay && <p>{notices[state.type].address} · {labels[state.phase]}</p>}
       {renderCase?.(state)}
-      <details className="city-candidates" open={renderCase ? undefined : true}><summary>Disponibilidad y trayectos</summary>
+      {!replay && !welcome && <><details className="city-candidates" open={renderCase ? undefined : true}><summary>Disponibilidad y trayectos</summary>
       {ranking.map((item, i) => <article className="map-worker" key={item.id}><strong>{item.name}{i === 0 && item.available && ' · Recomendado'}</strong>
         <p>{item.role} · {item.km} km · Trayecto {item.eta} min</p><p>{item.available ? 'Compatible con disponibilidad' : 'Sin disponibilidad o permiso para este aviso'}</p>
         {canClaim(workspace, state, item.id, now) && <button className={'btn ' + (i === 0 ? 'btn-primary' : 'btn-light')} onClick={() => caseAction(state.type, { type: 'claim', actor: item.id })}>{worker ? 'Coger siniestro' : 'Asignar trabajador'}</button>}
         {!worker && ['diy', 'direct'].includes(state.type) && state.phase === 'incoming' && item.available && <button className="btn btn-light" onClick={() => { caseAction(state.type, { type: 'worker', worker: item.id }); caseAction(state.type, { type: 'accept' }) }}>Preparar cita con este técnico</button>}
       </article>)}
-      </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>{renderCase ? 'Abrir expediente en oficina' : 'Abrir intervención'} <ArrowRight size={16} /></a>
+      </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>{renderCase ? 'Abrir expediente en oficina' : 'Abrir intervención'} <ArrowRight size={16} /></a></>}
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
+    {state && renderMilestones?.(state, now)}
+    {state && renderCoordination?.(state, now)}
     <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => {
       const status = workerStatus(workspace, person.id, now)
       return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span>
