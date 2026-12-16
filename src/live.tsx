@@ -1,7 +1,7 @@
-import { Fragment, useState, type ReactNode } from 'react'
+import { Fragment, Suspense, lazy, useEffect, useState, type ReactNode } from 'react'
 import { FleetPanel, FleetMapLabel } from './fleet'
 import { ArrowRight, MapPin, Truck } from 'lucide-react'
-import { labels, type Demo } from './demo'
+import { labels, remainingText, type Demo } from './demo'
 import { approach, availability, canClaim, canSeeJob, workerPosition, workerStatus } from './field'
 import { calendar } from './planning'
 import { days, notices, noticeTypes, workerName, workers, time, type NoticeType, type Point, type WorkerId } from './scenarios'
@@ -9,8 +9,11 @@ import { caseAction, dispatch, useClock, useDemo } from './store'
 import { dateTime } from './timing'
 import { Report } from './reports'
 import { useVisualTime } from './useVisualTime'
+import type { CityFrame, CityLine } from './cinematic-city'
 import { CityMap, cityHeight, cityWidth, connection, project, streetRoute } from './city-map'
 import { TaskDashboard, SectionNav, useSection, isActiveWork } from './tasks'
+
+const CinematicCity = lazy(() => import('./cinematic-city').then(module => ({ default: module.CinematicCity })))
 
 const px = (value: number) => 35 + value * 66
 const py = (value: number) => 475 - value * 53
@@ -26,10 +29,14 @@ export function RoutePreview({ from, to }: { from: Point; to: Point }) {
   </svg>
 }
 
-export function LiveMap({ worker, renderCase, renderMilestones }: {
+export function LiveMap({ worker, renderCase, renderMilestones, shot, previewStep, onNotice, requestedNotice }: {
   worker?: WorkerId
   renderCase?: (state: Demo) => ReactNode
   renderMilestones?: (state: Demo, now: number) => ReactNode
+  shot?: CityFrame['shot']
+  previewStep?: number
+  onNotice?: (type: NoticeType) => void
+  requestedNotice?: { type: NoticeType }
 }) {
   const workspace = useDemo()
   const now = useClock()
@@ -43,12 +50,22 @@ export function LiveMap({ worker, renderCase, renderMilestones }: {
   const [priority, setPriority] = useState('all')
   const [person, setPerson] = useState('all')
   const [routeDay, setRouteDay] = useState('0')
+  useEffect(() => {
+    if (!requestedNotice) return
+    setSelected(requestedNotice.type)
+    setType('all')
+    setStatus('all')
+    setPriority('all')
+    setPerson('all')
+  }, [requestedNotice])
   const visible = Object.values(workspace.cases).filter(state =>
     (!worker || canSeeJob(state, worker) || canClaim(workspace, state, worker, now)) &&
     (type === 'all' || state.type === type) && (status === 'all' || state.phase === status) &&
     (priority === 'all' || (priority === 'priority' ? ['urgent', 'guard'].includes(state.type) : !['urgent', 'guard'].includes(state.type))) &&
     (person === 'all' || (state.appointment?.worker ?? state.reservedBy ?? state.guardWorker) === person))
   const state = visible.find(item => item.type === selected) ?? visible[0]
+  const activeType = state?.type
+  useEffect(() => { if (activeType) onNotice?.(activeType) }, [activeType, onNotice])
   const fleet = workers.filter(item => (!worker || worker === item.id) && (person === 'all' || item.id === person))
   const ranking = state ? fleet.map(item => ({ ...item, ...approach(workspace, state, item.id, now), available: availability(workspace, state, item.id, now) }))
     .sort((a, b) => Number(b.available) - Number(a.available) || a.eta - b.eta) : []
@@ -61,17 +78,9 @@ export function LiveMap({ worker, renderCase, renderMilestones }: {
     return { left: x / cityWidth * 100 + '%', top: y / cityHeight * 100 + '%' }
   }
   function select(notice: NoticeType) { setSelected(notice); dispatch({ type: 'select', notice }) }
-  return <section id="mapa-operativo" className={'panel side-panel live-panel city-panel' + (renderCase ? ' city-journey' : '')} aria-label="DASEF Live">
-    <div className="panel-heading"><MapPin /><div><h2>DASEF Live</h2><p>Flota y recorridos simulados · Última actualización {dateTime(now)}</p></div></div>
-    <details className="map-filters"><summary>Filtrar el mapa</summary><div className="inbox-filters">
-      <label>Tipo<select aria-label="Tipo en mapa" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
-      <label>Prioridad<select value={priority} onChange={event => setPriority(event.target.value)}><option value="all">Todas</option><option value="priority">Urgente / Guardia</option><option value="planned">Programada</option></select></label>
-      <label>Estado<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">Todos</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
-      <label>Día del recorrido<select value={routeDay} onChange={event => setRouteDay(event.target.value)}>{days.map((day, i) => <option key={day.short} value={i}>{day.label}</option>)}</select></label>
-      {!worker && <label>Trabajador<select value={person} onChange={event => setPerson(event.target.value)}><option value="all">Toda la flota</option>{workers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
-    </div>
-    </details><div className="live-grid"><div className="city-map-column"><div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
-      <svg viewBox={`0 0 ${cityWidth} ${cityHeight}`} aria-hidden="true">
+  const picker = state && <label>Aviso seleccionado<select value={state.type} onChange={event => select(event.target.value as NoticeType)}>{visible.map(item => <option key={item.type} value={item.type}>{notices[item.type].id} · {notices[item.type].title}</option>)}</select></label>
+  const map = <>
+      <svg viewBox={`0 0 ${cityWidth} ${cityHeight}`} preserveAspectRatio="none" aria-hidden="true">
         <CityMap />
         {fleet.map((item, i) => {
           const pos = workerPosition(workspace, item.id, visualNow)
@@ -102,12 +111,101 @@ export function LiveMap({ worker, renderCase, renderMilestones }: {
           <Truck size={17} /><span>{item.initials}</span>
         </div>
       })}
+  </>
+
+  const frame: CityFrame = { shot: shot ?? (state?.phase === 'finished' ? 'wide' :
+    state?.phase === 'travelling' ? 'route' :
+    state && ['arrived', 'working', 'pendingClose'].includes(state.phase) ? 'site' :
+    assigned ? 'assignment' : 'alert'), focus: destination, markers: [], lines: [] }
+  if (renderCase) {
+    frame.markers = [
+      { id: 'office', point: office, color: '#102638', label: 'Oficina' },
+      ...fleet.map(item => {
+        const free = workerStatus(workspace, item.id, now) === 'available'
+        return { id: item.id, point: workerPosition(workspace, item.id, visualNow), color: free ? '#129654' : '#e98720', label: item.name + (free ? ' · Libre' : ' · Ocupado') }
+      }),
+      ...(state && destination ? [{ id: state.type, point: destination, color: state.phase === 'finished' ? '#129654' : '#d33449',
+        label: state.phase === 'finished' ? 'Parte cerrado' : notices[state.type].id, selected: true }] : []),
+    ]
+    const routes: CityLine[] = fleet.flatMap(item => {
+      const current = workerPosition(workspace, item.id, visualNow)
+      const stops = agenda.filter(stop => stop.worker === item.id && stop.day === Number(routeDay))
+      const [x, y] = current
+      const points: Point[] = [current]
+      let previous: Point = [x, y]
+      for (const stop of stops) {
+        points.push([stop.location[0], previous[1]], stop.location)
+        previous = stop.location
+      }
+      return points.length > 1 ? [{ id: 'agenda-' + item.id, points, color: '#93aaa0' }] : []
+    })
+    if (state && destination) {
+      if (state.phase === 'travelling' && assigned) {
+        const position = workerPosition(workspace, assigned, visualNow)
+        frame.focus = [(position[0] + destination[0]) / 2, (position[1] + destination[1]) / 2]
+      }
+      for (const item of ranking.filter(item => !assigned || item.id === assigned)) {
+        const origin = state.departurePoint ?? workerPosition(workspace, item.id, visualNow)
+        const moving = state.departedAt !== undefined && Boolean(assigned)
+        routes.push({ id: item.id, points: moving ? [origin, [destination[0], origin[1]], destination] : [origin, destination],
+          color: moving ? '#d5a900' : item.available || assigned ? '#16866e' : '#a39174', arc: !moving })
+      }
+      const message = state.messages.at(-1)
+      if (message || state.report) {
+        const recipient = message?.to ? workerPosition(workspace, message.to, visualNow) : destination
+        const returned = state.phase === 'finished' || message?.from === 'client'
+        frame.message = { id: state.type + ':' + state.messages.length + ':' + Boolean(state.report),
+          from: returned ? destination : office, to: returned ? office : recipient, color: state.phase === 'finished' ? '#dfb713' : '#19b66b' }
+      }
+    }
+    if (state && destination && previewStep !== undefined) {
+      const technician = ranking.find(item => item.id === assigned) ?? ranking[0]
+      const origin = technician?.from
+      if (previewStep === 0) frame.markers = frame.markers.filter(item => !item.selected)
+      if (previewStep < 2) routes.splice(0, routes.length)
+      if (technician && origin && previewStep >= 3) {
+        const path: Point[] = [origin, [destination[0], origin[1]], destination]
+        frame.focus = previewStep === 4 ? [(origin[0] + destination[0]) / 2, (origin[1] + destination[1]) / 2] : destination
+        if (previewStep === 4) {
+          routes.push({ id: 'preview-route', points: path, color: '#d5a900' })
+          frame.drive = { id: technician.id, points: path }
+        }
+        if (previewStep === 3 || previewStep === 6) {
+          frame.message = { id: state.type + ':preview:' + previewStep, from: previewStep === 3 ? office : destination,
+            to: previewStep === 3 ? origin : office, color: previewStep === 3 ? '#19b66b' : '#dfb713' }
+        }
+      }
+    }
+    frame.lines = routes
+  }
+
+  return <section id="mapa-operativo" className={'panel side-panel live-panel city-panel' + (renderCase ? ' city-journey' : '')} aria-label="DASEF Live">
+    {!renderCase && <div className="panel-heading"><MapPin /><div><h2>DASEF Live</h2><p>Flota y recorridos simulados · Última actualización {dateTime(now)}</p></div></div>}
+    <div className={renderCase ? 'cinematic-controls' : undefined}>
+      {renderCase && picker}
+    <details className="map-filters"><summary>Filtrar el mapa</summary><div className="inbox-filters">
+      <label>Tipo<select aria-label="Tipo en mapa" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
+      <label>Prioridad<select value={priority} onChange={event => setPriority(event.target.value)}><option value="all">Todas</option><option value="priority">Urgente / Guardia</option><option value="planned">Programada</option></select></label>
+      <label>Estado<select value={status} onChange={event => setStatus(event.target.value)}><option value="all">Todos</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label>
+      <label>Día del recorrido<select value={routeDay} onChange={event => setRouteDay(event.target.value)}>{days.map((day, i) => <option key={day.short} value={i}>{day.label}</option>)}</select></label>
+      {!worker && <label>Trabajador<select value={person} onChange={event => setPerson(event.target.value)}><option value="all">Toda la flota</option>{workers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     </div>
-    {state && renderMilestones?.(state, now)}
-    <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => { const status = workerStatus(workspace, person.id, now); return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span> })}</div>
+    </details>
     </div>
+    <div className="live-grid">
+      <div className="city-map-column">
+        <div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
+          {renderCase ? <Suspense fallback={<div className="cinematic-loading">{map}</div>}>
+            <CinematicCity frame={frame} fallback={map} />
+          </Suspense> : map}
+          {renderCase && <>
+            <div className="cinematic-legend"><span>Libre</span><span>Ocupado</span><span>Aviso</span></div>
+            {state && <div className="cinematic-clock"><strong>{remainingText((state.closedAt ?? now) - state.receivedAt)}</strong><span>Desde la recepción</span></div>}
+          </>}
+        </div>
+      </div>
     <div className="map-selection">{state ? <>
-      <label>Aviso seleccionado<select value={state.type} onChange={event => select(event.target.value as NoticeType)}>{visible.map(item => <option key={item.type} value={item.type}>{notices[item.type].id} · {notices[item.type].title}</option>)}</select></label>
+      {!renderCase && picker}
       <p>{notices[state.type].address} · {labels[state.phase]}</p>
       {renderCase?.(state)}
       <details className="city-candidates" open={renderCase ? undefined : true}><summary>Disponibilidad y trayectos</summary>
@@ -116,22 +214,31 @@ export function LiveMap({ worker, renderCase, renderMilestones }: {
         {canClaim(workspace, state, item.id, now) && <button className={'btn ' + (i === 0 ? 'btn-primary' : 'btn-light')} onClick={() => caseAction(state.type, { type: 'claim', actor: item.id })}>{worker ? 'Coger siniestro' : 'Asignar trabajador'}</button>}
         {!worker && ['diy', 'direct'].includes(state.type) && state.phase === 'incoming' && item.available && <button className="btn btn-light" onClick={() => { caseAction(state.type, { type: 'worker', worker: item.id }); caseAction(state.type, { type: 'accept' }) }}>Preparar cita con este técnico</button>}
       </article>)}
-      </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención <ArrowRight size={16} /></a>
+      </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>{renderCase ? 'Abrir expediente en oficina' : 'Abrir intervención'} <ArrowRight size={16} /></a>
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
-    <p><a className="text-link" href={worker ? "/demo/trabajador?seccion=vehiculo&trabajador=" + worker : "/demo/oficina?seccion=flota"}>Repostajes y mantenimiento <ArrowRight size={16} /></a></p>
+    {state && renderMilestones?.(state, now)}
+    <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => {
+      const status = workerStatus(workspace, person.id, now)
+      return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span>
+    })}</div>
+    {!renderCase && <p><a className="text-link" href={worker ? "/demo/trabajador?seccion=vehiculo&trabajador=" + worker : "/demo/oficina?seccion=flota"}>Repostajes y mantenimiento <ArrowRight size={16} /></a></p>}
   </section>
 }
 
 export function Direction() {
-  const workspace = useDemo()
-  const cases = Object.values(workspace.cases)
   const [section, setSection] = useSection('pendientes', ['pendientes', 'mapa', 'flota', 'historico', 'ajustes'])
   return <main className="shell workspace direction-workspace"><div className="view-title"><div><h1>Dirección</h1><p>Revisa lo pendiente y abre el aviso para resolverlo.</p></div></div>
     <SectionNav label="Secciones de dirección" value={section} change={setSection} items={[{id:'pendientes',label:'Pendientes'},{id:'mapa',label:'Mapa'},{id:'flota',label:'Flota'},{id:'historico',label:'Histórico'},{id:'ajustes',label:'Ajustes'}]} />
     <div className="task-pane" hidden={section !== 'pendientes'}><TaskDashboard /></div>
     <div className="task-pane" hidden={section !== 'mapa'}><LiveMap /></div>
     <div className="task-pane" hidden={section !== 'flota'}><FleetPanel /></div>
-    <section className="panel side-panel direction-summary task-pane" hidden={section !== 'ajustes'}><h2>Resumen de guardias</h2>
+    <div className="task-pane" hidden={section !== 'ajustes'}><GuardSummary /></div>
+    <div className="task-pane" hidden={section !== 'historico'}><DirectionHistory /></div>
+  </main>
+}
+export function GuardSummary() {
+  const workspace = useDemo()
+  return <section className="panel side-panel direction-summary"><h2>Resumen de guardias</h2>
       <p>Envío simulado fuera del turno nocturno · {time(workspace.guard.summaryAt)}.</p>
       <label>Horario de envío<input aria-label="Horario de envío del resumen" type="time" value={time(workspace.guard.summaryAt)} onChange={event => {
         const [h, m] = event.target.value.split(':').map(Number)
@@ -141,13 +248,17 @@ export function Direction() {
       {workspace.cases.guard.report && <p>{workspace.cases.guard.summarySentAt ? 'WhatsApp enviado · ' + dateTime(workspace.cases.guard.summarySentAt) : 'Envío programado · ' + dateTime(workspace.cases.guard.summaryDueAt)}</p>}
       <Report state={workspace.cases.guard} />
     </section>
-    <section className="panel side-panel task-pane" hidden={section !== 'historico'}><details className="secondary-details"><summary>Estadísticas</summary><OperationsOverview /></details><h2>Histórico de intervenciones y partes</h2>
+}
+
+export function DirectionHistory({ onSelect }: { onSelect?: (type: NoticeType) => void }) {
+  const cases = Object.values(useDemo().cases)
+  return <section className="panel side-panel"><details className="secondary-details"><summary>Estadísticas</summary><OperationsOverview /></details><h2>Histórico de intervenciones y partes</h2>
       <table className="operations-table"><caption className="sr-only">Estado de avisos, asignaciones y partes</caption><thead><tr><th scope="col">Aviso</th><th scope="col">Estado</th><th scope="col">Trabajador</th><th scope="col"><span className="sr-only">Acciones</span></th></tr></thead><tbody>
-        {cases.map(state => <Fragment key={state.type}><tr><th scope="row"><span>{notices[state.type].id}</span><strong>{notices[state.type].title}</strong></th><td data-label="Estado">{labels[state.phase]}</td><td data-label="Trabajador">{state.appointment ? workerName(state.appointment.worker) : state.reservedBy ? workerName(state.reservedBy) + ' · Reserva pendiente de cita' : 'Asignación pendiente'}</td><td><a className="text-link" href={'/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })} aria-label={'Abrir aviso ' + notices[state.type].id}>Abrir aviso <ArrowRight size={15} /></a></td></tr>{state.report && <tr className="operations-report-row"><td colSpan={4}><Report state={state} /></td></tr>}</Fragment>)}
+        {cases.map(state => <Fragment key={state.type}><tr><th scope="row"><span>{notices[state.type].id}</span><strong>{notices[state.type].title}</strong></th><td data-label="Estado">{labels[state.phase]}</td><td data-label="Trabajador">{state.appointment ? workerName(state.appointment.worker) : state.reservedBy ? workerName(state.reservedBy) + ' · Reserva pendiente de cita' : 'Asignación pendiente'}</td><td>{onSelect ? <button className="text-link" onClick={() => onSelect(state.type)} aria-label={'Abrir aviso ' + notices[state.type].id}>Abrir aviso <ArrowRight size={15} /></button> : <a className="text-link" href={'/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })} aria-label={'Abrir aviso ' + notices[state.type].id}>Abrir aviso <ArrowRight size={15} /></a>}</td></tr>{state.report && <tr className="operations-report-row"><td colSpan={4}><Report state={state} /></td></tr>}</Fragment>)}
       </tbody></table>
     </section>
-  </main>
 }
+
 export function OperationsOverview({ compact = false }: { compact?: boolean }) {
   const workspace = useDemo()
   const cases = Object.values(workspace.cases)

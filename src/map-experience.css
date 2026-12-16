@@ -19,7 +19,6 @@
 .city-candidates summary { cursor: pointer; font-weight: 700; }
 .city-map-column { min-width: 0; }
 .city-journey .map-selection { min-width: 0; display: block; }
-.city-journey .live-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: clamp(1rem, 3vw, 2rem); }
 .journey-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; margin-block: .7rem; }
 .journey-roles button { display: grid; place-items: center; align-content: center; gap: .15rem; min-height: 48px; padding: .3rem .1rem; color: #102638; background: #edf2ef; font-size: .75rem; font-weight: 700; border-radius: 7px; }
 .journey-roles button[aria-pressed=true] { background: #102638; color: white; }
@@ -39,7 +38,85 @@
 .journey-milestones li { display: flex; flex-direction: column; padding: .35rem; background: #edf2ef; border-top: 2px solid #afc0b9; border-radius: 4px; font-size: .68rem; overflow-wrap: anywhere; }
 .journey-milestones li[data-recorded=true] { border-color: #0d8078; background: #e6f4ec; }
 .journey-operations { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
-.journey-operations a { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; padding: .4rem .8rem; background: white; border: 1px solid #cfddd6; border-radius: 8px; color: #102638; font-weight: 700; }
-@media (min-width: 961px) { .city-journey .city-map-column { position: sticky; top: 5rem; } }
-@media (max-width: 960px) { .city-journey .live-grid { grid-template-columns: minmax(0, 1fr); } }
+.journey-operations button { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; padding: .4rem .8rem; background: white; border: 1px solid #cfddd6; border-radius: 8px; color: #102638; font-weight: 700; }
 @media (prefers-reduced-motion: reduce) { .city-message { animation: none; stroke-dasharray: .015 .035; opacity: .7; } }
+
+.map-experience { width: min(96%, 1440px); max-width: none; padding-bottom: 8rem; }
+.cinematic-heading { display: flex; flex-wrap: wrap; align-items: end; justify-content: space-between; gap: .85rem 2rem; margin-bottom: 1.15rem; }
+.cinematic-heading h1 { margin: 0; font-size: clamp(2.2rem, 5vw, 4.65rem); line-height: .96; letter-spacing: -.062em; }
+.cinematic-heading p { max-width: 60ch; margin: .65rem 0 0; color: #426073; }
+.cinematic-intake { display: flex; gap: .25rem; padding: .25rem; border-radius: 12px; background: #dce5e4; }
+.cinematic-intake button { padding: .6rem .8rem; color: #102638; border-radius: 8px; font-size: .83rem; font-weight: 720; }
+.cinematic-intake button[aria-pressed=true] { color: #fff; background: #102638; }
+.city-journey.panel { background: transparent; padding: 0; border: 0; box-shadow: none; }
+.cinematic-controls { display: flex; align-items: end; gap: .5rem 1rem; flex-wrap: wrap; margin-bottom: .85rem; }
+.cinematic-controls > label { display: grid; width: min(100%, 29rem); gap: .2rem; font-size: .83rem; font-weight: 700; }
+.cinematic-controls .map-filters { margin: 0; }
+.cinematic-controls .map-filters[open] { flex: 1 1 100%; }
+.city-journey .live-grid { gap: 0; grid-template-columns: minmax(0, 1fr) minmax(340px, 30%); background: #102638; border-radius: 18px; overflow: clip; }
+.city-journey .operational-map { border-radius: 0; height: 100%; min-height: clamp(530px, 65vh, 690px); }
+.cinematic-city, .cinematic-renderer, .cinematic-fallback, .cinematic-loading { position: absolute; inset: 0; }
+.cinematic-renderer { pointer-events: none; }
+.cinematic-renderer:empty { display: none; }
+.cinematic-city:has(.cinematic-renderer[data-ready=true]) .cinematic-fallback { visibility: hidden; }
+.cinematic-fallback > svg, .cinematic-loading > svg { width: 100%; height: 100%; }
+.cinematic-fallback .city-legend, .cinematic-loading .city-legend { display: none; }
+.cinematic-renderer canvas { display: block; }
+.cinematic-labels { position: absolute; inset: 0; }
+.cinematic-label { background: #102638; color: #fff; font-size: .77rem; font-weight: 750; padding: .32rem .55rem; border-radius: 7px; white-space: nowrap; box-shadow: 0 3px 12px #10263833; }
+.cinematic-label[data-selected=true] { background: #fff; color: #102638; box-shadow: 0 3px 10px #10263844; }
+.cinematic-legend, .cinematic-clock { position: absolute; top: .85rem; z-index: 4; pointer-events: none; }
+.cinematic-legend { left: .85rem; display: flex; gap: .35rem; flex-wrap: wrap; }
+.cinematic-legend span { display: flex; align-items: center; gap: .3rem; padding: .28rem .5rem; border-radius: 99px; font-size: .71rem; background: white; color: #102638; font-weight: 700; }
+.cinematic-legend span::before { content: ''; width: .55rem; aspect-ratio: 1; background: #129654; border-radius: 50%; }
+.cinematic-legend span:nth-child(2)::before { background: #e98720; }
+.cinematic-legend span:nth-child(3)::before { background: #d33449; }
+.cinematic-clock { right: .85rem; display: grid; text-align: right; padding: .45rem .65rem; border-radius: 10px; background: #102638; color: #fff; }
+.cinematic-clock strong { font-size: 1.35rem; line-height: 1.1; font-variant-numeric: tabular-nums; }
+.cinematic-clock span { font-size: .68rem; }
+.city-journey .map-selection { padding: .9rem; color: white; }
+.city-journey .map-selection > p { color: #b7cbd4; }
+.cinematic-role { display: flex; justify-content: space-between; align-items: center; gap: .5rem; font-size: 1rem; font-weight: 750; }
+.cinematic-role small { color: #bbd2da; font-size: .73rem; }
+.city-journey .journey-roles button { background: #203b4b; color: #fff; }
+.city-journey .journey-roles button[aria-pressed=true] { background: #e9dc51; color: #102638; }
+.city-journey .journey-next { color: #f0df63; }
+.device-frame { background: #07151e; padding: .42rem; color: #102638; border: 1px solid #416071; border-radius: 12px; }
+.device-bar { display: flex; gap: .25rem; padding: .35rem; }
+.device-bar i { width: .35rem; height: .35rem; border-radius: 50%; background: #6d8d9d; }
+.device-phone { width: min(100%, 335px); margin-inline: auto; border-radius: 28px; padding: .43rem; }
+.device-phone .device-bar { justify-content: center; }
+.device-phone .device-bar i { width: 2rem; height: .22rem; }
+.device-phone .device-bar i:not(:first-child) { display: none; }
+.device-phone .journey-device { border-radius: 20px; }
+.device-phone .chat-head { padding: .65rem; }
+.city-journey .city-candidates article { color: #102638; background: #edf4f2; padding: .65rem; border-radius: 7px; margin-top: .3rem; }
+.city-journey .journey-milestones { padding: .85rem; background: #fff; border-radius: 12px; }
+.cinematic-guide { position: fixed; inset: auto 0 0; z-index: 12; color: white; background: #102638; padding: .8rem 1rem calc(.8rem + env(safe-area-inset-bottom)); box-shadow: 0 -4px 20px #10263825; }
+.cinematic-guide-inner { width: min(100%, 1400px); margin: auto; display: flex; justify-content: space-between; align-items: end; gap: .6rem 1.25rem; }
+.cinematic-guide strong { font-size: 1.04rem; }
+.cinematic-guide p { color: #d6e5ec; font-size: .83rem; margin: .12rem 0 0; }
+.cinematic-dots { display: flex; gap: .22rem; width: min(100%, 450px); margin-bottom: .3rem; }
+.cinematic-dots button { flex: 1; min-height: 18px; background: #567183; border-radius: 3px; border-block: 6px solid #102638; }
+.cinematic-dots button[aria-current=step] { background: #e9dc51; }
+.cinematic-actions { display: flex; gap: .4rem; flex-wrap: wrap; }
+.cinematic-actions button { min-height: 40px; padding: .4rem .65rem; border-radius: 7px; font-size: .82rem; font-weight: 690; background: #284657; white-space: nowrap; }
+.cinematic-actions button:nth-child(3) { color: #102638; background: #e9dc51; }
+.cinematic-actions button:disabled { opacity: .48; }
+@media (max-width: 960px) {
+  .city-journey .live-grid { grid-template-columns: minmax(0, 1fr); }
+  .city-journey .operational-map { min-height: clamp(310px, 58vw, 500px); }
+  .map-experience { padding-bottom: 10.5rem; }
+}
+@media (max-width: 650px) {
+  .map-experience { width: min(94%, 1440px); }
+  .cinematic-guide-inner { display: grid; }
+  .cinematic-guide p { display: none; }
+  .cinematic-clock strong { font-size: 1rem; }
+  .cinematic-legend { max-width: 55%; }
+  .cinematic-label { font-size: .65rem; }
+}
+
+.journey-operations button[aria-expanded=true] { color: white; background: #102638; }
+.journey-operation:not([hidden]) { display: grid; gap: 1rem; margin-block: 1rem; scroll-margin-top: 1rem; }
+html:has(.cinematic-guide) { scroll-padding-bottom: 8rem; }

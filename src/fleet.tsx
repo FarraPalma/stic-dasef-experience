@@ -33,7 +33,11 @@ function exportFleet(fleet: Fleet, id?: string) {
   const link = document.createElement('a'); link.href = url; link.download = 'flota-dasef-' + today() + '.csv'; link.click(); setTimeout(() => URL.revokeObjectURL(url), 1000)
 }
 
-export function FleetPanel({ worker }: { worker?: WorkerId }) {
+function fleetId() {
+  return globalThis.crypto.randomUUID?.() ?? Array.from(crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('')
+}
+
+export function FleetPanel({ worker, embedded = false }: { worker?: WorkerId; embedded?: boolean }) {
   const fleet = useFleet()
   const [selected, setSelected] = useState('')
   const [mode, setMode] = useState<'fuel' | 'service' | 'profile' | null>(null)
@@ -42,7 +46,7 @@ export function FleetPanel({ worker }: { worker?: WorkerId }) {
   const heading = useRef<HTMLHeadingElement>(null)
   useEffect(() => { setMode(null); setMessage('') }, [worker])
   useEffect(() => { if (mode) heading.current?.focus() }, [mode])
-  function open(v: Vehicle) { setSelected(v.id); setMode(null); setMessage(''); window.scrollTo(0, 0) }
+  function open(v: Vehicle) { setSelected(v.id); setMode(null); setMessage(''); if (embedded) requestAnimationFrame(() => heading.current?.focus()); else window.scrollTo(0, 0) }
   function finish(text: string) { setMode(null); setMessage(text); requestAnimationFrame(() => heading.current?.focus()) }
   if (!worker && !vehicle && mode !== 'profile') {
     const attention = fleet.vehicles.filter(v => vehicleAlerts(fleet, v, today()).some(a => a.severity !== 'unknown')).length
@@ -82,7 +86,7 @@ function RecordForm({ kind, vehicle, worker, done }: { kind: 'fuel' | 'service';
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return
     const data = new FormData(event.currentTarget)
-    const common = { id: crypto.randomUUID(), vehicleId: vehicle.id, at: String(data.get('at')), km: Number(data.get('km')), recordedBy: worker ?? 'oficina' as const }
+    const common = { id: fleetId(), vehicleId: vehicle.id, at: String(data.get('at')), km: Number(data.get('km')), recordedBy: worker ?? 'oficina' as const }
     const action: FleetAction = kind === 'fuel' ? { type: 'fuel', record: { ...common, liters: Number(liters), price: Number(price), station: String(data.get('station')), full: data.has('full') } } : { type: 'service', record: { ...common, kind: service, workshop: String(data.get('workshop')), cost: Number(data.get('cost')), description: String(data.get('description')), oilChanged: service === 'aceite' || data.has('oilChanged') } }
     setBusy(true);setError('')
     try { await saveFleet(action); done() } catch (e) { setError(e instanceof Error ? e.message : 'No se ha podido guardar.'); setBusy(false) }
@@ -92,7 +96,7 @@ function RecordForm({ kind, vehicle, worker, done }: { kind: 'fuel' | 'service';
 function VehicleForm({ vehicle, done }: { vehicle?: Vehicle; done: () => void }) {
   const [error, setError] = useState(''), [busy, setBusy] = useState(false)
   const fleet = useFleet()
-  const v: Vehicle = vehicle ?? { id: crypto.randomUUID(), plate: '', model: '', fuel: 'Diésel', year: new Date().getFullYear(), worker: '', vin: '', baselineAt: localDateTime(), baselineKm: 0, status: 'En servicio', revisionInterval: 30000, oilInterval: 30000, warningKm: 2000, itvUntil: '', insuranceUntil: '', notes: '' }
+  const v: Vehicle = vehicle ?? { id: fleetId(), plate: '', model: '', fuel: 'Diésel', year: new Date().getFullYear(), worker: '', vin: '', baselineAt: localDateTime(), baselineKm: 0, status: 'En servicio', revisionInterval: 30000, oilInterval: 30000, warningKm: 2000, itvUntil: '', insuranceUntil: '', notes: '' }
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault(); if (busy) return
     const fields = new FormData(event.currentTarget), str = (key: string) => String(fields.get(key) ?? ''), num = (key: string) => Number(fields.get(key))

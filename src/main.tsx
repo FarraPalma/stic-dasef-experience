@@ -31,7 +31,7 @@ function Brand() {
 
 function Header({ path }: { path: string }) {
   const [open, setOpen] = useState(false)
-  const links = [{ href: '/', name: 'Inicio', icon: House }, { href: '/presentacion', name: 'Presentación', icon: Clapperboard }, ...demoLinks, { href: '/demo/direccion', name: 'Dirección', icon: ClipboardList }, { href: '/live', name: 'DASEF Live', icon: MapPin }]
+  const links = [{ href: '/', name: 'Inicio', icon: House }, { href: '/presentacion', name: 'Presentación', icon: Clapperboard }, ...demoLinks, { href: '/demo/direccion', name: 'Dirección', icon: ClipboardList }, { href: '/live', name: 'DASEF Live', icon: MapPin }, { href: '/inicio', name: 'Resumen', icon: House }]
   useEffect(() => {
     function dismiss(event: KeyboardEvent) {
       if (event.key === 'Escape' && open) {
@@ -42,7 +42,7 @@ function Header({ path }: { path: string }) {
     window.addEventListener('keydown', dismiss)
     return () => window.removeEventListener('keydown', dismiss)
   }, [open])
-  const operational = path.startsWith('/demo/') || path === '/live'
+  const operational = path.startsWith('/demo/') || path === '/live' || path === '/'
   const primary = links.filter(item => !operational || item.href.startsWith('/demo/'))
   const secondary = links.filter(item => !item.href.startsWith('/demo/'))
   return <header className="topbar"><div className="shell header-layout">
@@ -99,7 +99,8 @@ function Placeholder({ path }: { path: keyof typeof pendingViews }) {
 
 function viewFor(path: string): ReactNode {
   switch (path) {
-    case '/': return <Home />
+    case '/inicio': return <Home />
+    case '/': return <MapExperience />
     case '/presentacion': return <Presentation />
     case '/demo/oficina': return <Office />
     case '/demo/trabajador': return <Worker />
@@ -132,7 +133,7 @@ function App() {
     setUrl(location.pathname + location.search)
     window.scrollTo(0, 0)
   }
-  return <div onClick={navigate} className={'app ' + (path === '/' ? 'app-home' : path === '/demo/trabajador' ? 'app-operations app-worker' : path.startsWith('/demo/') || path === '/live' ? 'app-operations' : path === '/presentacion' ? 'app-stage' : 'app-presentation')}>
+  return <div onClick={navigate} className={'app ' + (path === '/inicio' ? 'app-home' : path === '/demo/trabajador' ? 'app-operations app-worker' : path.startsWith('/demo/') || path === '/live' || path === '/' ? 'app-operations' : path === '/presentacion' ? 'app-stage' : 'app-presentation')}>
     <a className="skip-link" href="#contenido">Saltar al contenido</a>
     <Header path={path} />
     {storageError && <p className="shell error" role="alert">No se pudo guardar el último cambio en este navegador. Descarga el parte antes de recargar la página.</p>}

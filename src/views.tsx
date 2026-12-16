@@ -187,7 +187,7 @@ export function OfficeActions({ state, workspace, now, openRole }: { state: Demo
   return <p className="inline-notice">El aviso se ha rechazado.</p>
 }
 
-function Agenda({ workspace, worker }: { workspace: Workspace; worker?: WorkerId }) {
+export function Agenda({ workspace, worker }: { workspace: Workspace; worker?: WorkerId }) {
   const line = calendar(workspace)
   const booked = new Map(Object.values(workspace.cases).filter(item => item.appointment).map(item => [notices[item.type].id, item.type]))
   const moved = new Set(Object.values(workspace.cases).flatMap(item => item.appointment && item.plan?.move ? [item.plan.move.id] : []))
@@ -228,7 +228,7 @@ export function RouteComparison({ state, workspace }: { state: Demo; workspace: 
   </section>
 }
 
-function GuardConfig({ settings, state }: { settings: GuardSettings; state: Demo }) {
+export function GuardConfig({ settings, state }: { settings: GuardSettings; state: Demo }) {
   const [saved, setSaved] = useState(false)
   const [error, setError] = useState(false)
   function save(event: FormEvent<HTMLFormElement>) {
