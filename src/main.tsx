@@ -4,7 +4,8 @@ import {
   ArrowDownRight, ArrowRight, Clapperboard, LayoutDashboard, Menu,
   CircleCheck, ClipboardList, House, MapPin, MessageCircle, Smartphone, X,
 } from 'lucide-react'
-import { Direction, LivePage } from './live'
+import { Direction } from './live'
+import { MapExperience } from './map-experience'
 import { Office, WhatsApp, Worker } from './views'
 import { pendingViews } from './slides'
 import { Presentation } from './presentation'
@@ -67,11 +68,11 @@ function Home() {
         <p className="hero-copy">Una plataforma para coordinar a oficina, trabajadores y clientes, con WhatsApp como canal de comunicación.</p>
         <div className="flex flex-wrap gap-3">
           <a className="btn btn-mint" href="/presentacion"><Clapperboard size={18} /> Iniciar presentación <ArrowRight size={17} /></a>
-          <a className="btn btn-ghost" href="/demo/oficina">Ir a la demo <ArrowDownRight size={17} /></a>
+          <a className="btn btn-ghost" href="/live">Ir a la demo <ArrowDownRight size={17} /></a>
         </div>
         <div className="hero-flow" aria-label="Operación conectada"><a href="/demo/oficina"><LayoutDashboard size={17} /> Oficina</a><ArrowRight size={15} /><a href="/demo/whatsapp"><MessageCircle size={17} /> WhatsApp</a><ArrowRight size={15} /><a href="/demo/trabajador"><Smartphone size={17} /> Trabajador</a></div>
       </div>
-      <a className="hero-case" href="/demo/oficina?aviso=normal" onClick={() => dispatch({ type: 'select', notice: 'normal' })} aria-label={'Abrir aviso de demostración ' + notice.id}>
+      <a className="hero-case" href="/live?aviso=normal" onClick={() => dispatch({ type: 'select', notice: 'normal' })} aria-label={'Abrir aviso de demostración ' + notice.id}>
         <div className="hero-case-top"><span><span className="case-dot" /> Aviso de demostración</span><ArrowDownRight size={20} /></div>
         <h2>{notice.title}</h2><p>{notice.customer} · {notice.area}</p>
         <div className="hero-case-status"><CircleCheck size={18} /><span>{labels[state.phase]}</span></div>
@@ -92,7 +93,7 @@ function Placeholder({ path }: { path: keyof typeof pendingViews }) {
   const view = pendingViews[path]
   return <main className="shell"><div className="placeholder panel">
     <span className="tile-icon"><view.icon /></span>
-    <h1>{view.title}</h1><p>Próxima entrega · {view.description}</p><a className="btn btn-primary" href="/demo/oficina">Ir a la demostración <ArrowRight size={17} /></a>
+    <h1>{view.title}</h1><p>Próxima entrega · {view.description}</p><a className="btn btn-primary" href="/live">Ir a la demostración <ArrowRight size={17} /></a>
   </div></main>
 }
 
@@ -104,7 +105,7 @@ function viewFor(path: string): ReactNode {
     case '/demo/trabajador': return <Worker />
     case '/demo/whatsapp': return <WhatsApp />
     case '/demo/direccion': return <Direction />
-    case '/live': return <LivePage />
+    case '/live': return <MapExperience />
     case '/stic': return <Placeholder path={path} />
     default: return <main className="shell"><div className="placeholder panel"><h1>Página no encontrada</h1><a className="btn btn-primary" href="/">Volver al inicio</a></div></main>
   }

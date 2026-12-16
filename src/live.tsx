@@ -1,7 +1,7 @@
-import { Fragment, useState } from 'react'
+import { Fragment, useState, type ReactNode } from 'react'
 import { FleetPanel, FleetMapLabel } from './fleet'
 import { ArrowRight, MapPin, Truck } from 'lucide-react'
-import { labels } from './demo'
+import { labels, type Demo } from './demo'
 import { approach, availability, canClaim, canSeeJob, workerPosition, workerStatus } from './field'
 import { calendar } from './planning'
 import { days, notices, noticeTypes, workerName, workers, time, type NoticeType, type Point, type WorkerId } from './scenarios'
@@ -9,6 +9,7 @@ import { caseAction, dispatch, useClock, useDemo } from './store'
 import { dateTime } from './timing'
 import { Report } from './reports'
 import { useVisualTime } from './useVisualTime'
+import { CityMap, cityHeight, cityWidth, connection, project, streetRoute } from './city-map'
 import { TaskDashboard, SectionNav, useSection, isActiveWork } from './tasks'
 
 const px = (value: number) => 35 + value * 66
@@ -25,13 +26,17 @@ export function RoutePreview({ from, to }: { from: Point; to: Point }) {
   </svg>
 }
 
-export function LiveMap({ worker }: { worker?: WorkerId }) {
+export function LiveMap({ worker, renderCase, renderMilestones }: {
+  worker?: WorkerId
+  renderCase?: (state: Demo) => ReactNode
+  renderMilestones?: (state: Demo, now: number) => ReactNode
+}) {
   const workspace = useDemo()
   const now = useClock()
   const visualNow = useVisualTime(workspace, now)
   const [selected, setSelected] = useState<NoticeType>(() => {
     const query = new URLSearchParams(location.search).get('aviso')
-    return query && query in notices ? query as NoticeType : workspace.active
+    return query && Object.hasOwn(notices, query) ? query as NoticeType : workspace.active
   })
   const [type, setType] = useState('all')
   const [status, setStatus] = useState('all')
@@ -48,8 +53,15 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
   const ranking = state ? fleet.map(item => ({ ...item, ...approach(workspace, state, item.id, now), available: availability(workspace, state, item.id, now) }))
     .sort((a, b) => Number(b.available) - Number(a.available) || a.eta - b.eta) : []
   const agenda = calendar(workspace)
+  const destination = state ? notices[state.type].location : undefined
+  const assigned = state?.appointment?.worker ?? state?.reservedBy ?? state?.guardWorker
+  const office: Point = [3, 5]
+  function markerPosition(point: Point) {
+    const [x, y] = project(point)
+    return { left: x / cityWidth * 100 + '%', top: y / cityHeight * 100 + '%' }
+  }
   function select(notice: NoticeType) { setSelected(notice); dispatch({ type: 'select', notice }) }
-  return <section id="mapa-operativo" className="panel side-panel live-panel" aria-label="DASEF Live">
+  return <section id="mapa-operativo" className={'panel side-panel live-panel city-panel' + (renderCase ? ' city-journey' : '')} aria-label="DASEF Live">
     <div className="panel-heading"><MapPin /><div><h2>DASEF Live</h2><p>Flota y recorridos simulados · Última actualización {dateTime(now)}</p></div></div>
     <details className="map-filters"><summary>Filtrar el mapa</summary><div className="inbox-filters">
       <label>Tipo<select aria-label="Tipo en mapa" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option value={id} key={id}>{name}</option>)}</select></label>
@@ -58,48 +70,55 @@ export function LiveMap({ worker }: { worker?: WorkerId }) {
       <label>Día del recorrido<select value={routeDay} onChange={event => setRouteDay(event.target.value)}>{days.map((day, i) => <option key={day.short} value={i}>{day.label}</option>)}</select></label>
       {!worker && <label>Trabajador<select value={person} onChange={event => setPerson(event.target.value)}><option value="all">Toda la flota</option>{workers.map(item => <option key={item.id} value={item.id}>{item.name}</option>)}</select></label>}
     </div>
-    </details><div className="live-grid"><div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
-      <svg viewBox="0 0 640 520" aria-hidden="true">
-        <rect width="640" height="520" fill="#e6efea" />
-        <path d="M470 0Q420 170 480 270T475 520H640V0Z" fill="#c7e4e6" />
-        {Array.from({ length: 10 }, (_, i) => <g key={i} stroke="#fff" strokeWidth="8"><path d={'M' + (35 + i * 66) + ' 0V520'} /><path d={'M0 ' + (475 - i * 53) + 'H640'} /></g>)}
-        <g fill="#c7ddce"><rect x="110" y="115" width="48" height="38" rx="8" /><rect x="240" y="330" width="48" height="38" rx="8" /></g>
+    </details><div className="live-grid"><div className="city-map-column"><div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
+      <svg viewBox={`0 0 ${cityWidth} ${cityHeight}`} aria-hidden="true">
+        <CityMap />
         {fleet.map((item, i) => {
           const pos = workerPosition(workspace, item.id, visualNow)
           const planned = agenda.filter(stop => stop.worker === item.id && stop.day === Number(routeDay))
-          const points = [pos, ...planned.map(stop => stop.location)]
-          const path = points.map((point, index) => index ? `H${px(point[0])} V${py(point[1])}` : `M${px(point[0])},${py(point[1])}`).join(' ')
-          return <path key={item.id} d={path} fill="none" stroke={i ? '#6d5392' : '#0d8078'} strokeWidth="3" strokeDasharray="7 6" opacity=".65" />
+          return <path key={item.id} d={streetRoute([pos, ...planned.map(stop => stop.location)])} fill="none" stroke={i ? '#6d5392' : '#0d8078'} strokeWidth="2" strokeDasharray="5 6" opacity=".55" />
         })}
-        {state && ranking.map((item, i) => { const from = workerPosition(workspace, item.id, visualNow); return <path key={item.id} d={`M${px(from[0])},${py(from[1])} H${px(notices[state.type].location[0])} V${py(notices[state.type].location[1])}`} stroke={i ? '#6d5392' : '#0d8078'} strokeWidth={i ? '3' : '5'} opacity=".8" fill="none" /> })}
+        {state && destination && ranking.filter(item => !assigned || item.id === assigned).map(item => {
+          const from = assigned && state.departurePoint ? state.departurePoint : workerPosition(workspace, item.id, visualNow)
+          const route = assigned && state.departedAt !== undefined
+          return <path key={item.id} d={route ? streetRoute([from, destination]) : connection(from, destination)}
+            className={route ? 'city-route' : 'city-arc'} stroke={route || item.available || assigned ? '#0d8078' : '#735e47'} opacity={route || item.available || assigned ? 1 : .55} fill="none" />
+        })}
+        {!worker && state && destination && state.messages.length > 0 && <path key={state.type + ':' + state.messages.length}
+          d={connection(office, destination)} pathLength="1" className="city-message" fill="none" />}
       </svg>
-      <span className="map-area map-patraix">Patraix</span><span className="map-area map-russafa">Russafa</span><span className="map-area map-cabanyal">Cabanyal</span>
+      {!worker && <span className="city-office" style={markerPosition(office)}>Oficina</span>}
+      <div className="city-legend"><span>Disponible</span><span>Ocupado</span><span>Aviso</span></div>
       {visible.map(item => {
         const pos = notices[item.type].location
         return <button key={item.type} className={'map-pin notice-' + item.type + (state?.type === item.type ? ' selected' : '')}
-          style={{ left: px(pos[0]) / 640 * 100 + '%', top: py(pos[1]) / 520 * 100 + '%' }}
+          style={markerPosition(pos)}
           aria-pressed={state?.type === item.type} title={notices[item.type].id + ' · ' + notices[item.type].title} aria-label={'Seleccionar ' + notices[item.type].id} onClick={() => select(item.type)}><MapPin size={20} /><span>{notices[item.type].id}</span></button>
       })}
       {fleet.map(item => {
         const pos = workerPosition(workspace, item.id, visualNow)
         const jobStatus = workerStatus(workspace, item.id, now)
-        return <div key={item.id} className="map-van" role="img" aria-label={item.name + ' · ' + (jobStatus === 'available' ? 'Disponible' : jobStatus === 'busy' ? 'Agenda ocupada' : labels[jobStatus])} style={{ left: px(pos[0]) / 640 * 100 + '%', top: py(pos[1]) / 520 * 100 + '%' }}>
+        return <div key={item.id} className={'map-van ' + (jobStatus === 'available' ? 'van-free' : 'van-busy')} role="img" aria-label={item.name + ' · ' + (jobStatus === 'available' ? 'Disponible' : jobStatus === 'busy' ? 'Agenda ocupada' : labels[jobStatus])} style={markerPosition(pos)}>
           <Truck size={17} /><span>{item.initials}</span>
         </div>
       })}
     </div>
+    {state && renderMilestones?.(state, now)}
+    <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => { const status = workerStatus(workspace, person.id, now); return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span> })}</div>
+    </div>
     <div className="map-selection">{state ? <>
       <label>Aviso seleccionado<select value={state.type} onChange={event => select(event.target.value as NoticeType)}>{visible.map(item => <option key={item.type} value={item.type}>{notices[item.type].id} · {notices[item.type].title}</option>)}</select></label>
       <p>{notices[state.type].address} · {labels[state.phase]}</p>
+      {renderCase?.(state)}
+      <details className="city-candidates" open={renderCase ? undefined : true}><summary>Disponibilidad y trayectos</summary>
       {ranking.map((item, i) => <article className="map-worker" key={item.id}><strong>{item.name}{i === 0 && item.available && ' · Recomendado'}</strong>
         <p>{item.role} · {item.km} km · Trayecto {item.eta} min</p><p>{item.available ? 'Compatible con disponibilidad' : 'Sin disponibilidad o permiso para este aviso'}</p>
         {canClaim(workspace, state, item.id, now) && <button className={'btn ' + (i === 0 ? 'btn-primary' : 'btn-light')} onClick={() => caseAction(state.type, { type: 'claim', actor: item.id })}>{worker ? 'Coger siniestro' : 'Asignar trabajador'}</button>}
         {!worker && ['diy', 'direct'].includes(state.type) && state.phase === 'incoming' && item.available && <button className="btn btn-light" onClick={() => { caseAction(state.type, { type: 'worker', worker: item.id }); caseAction(state.type, { type: 'accept' }) }}>Preparar cita con este técnico</button>}
       </article>)}
-      <a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención <ArrowRight size={16} /></a>
+      </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>Abrir intervención <ArrowRight size={16} /></a>
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
     <p><a className="text-link" href={worker ? "/demo/trabajador?seccion=vehiculo&trabajador=" + worker : "/demo/oficina?seccion=flota"}>Repostajes y mantenimiento <ArrowRight size={16} /></a></p>
-    <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => { const status = workerStatus(workspace, person.id, now); return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span> })}</div>
   </section>
 }
 
@@ -139,5 +158,3 @@ export function OperationsOverview({ compact = false }: { compact?: boolean }) {
   ] : [{label:'Avisos',count:cases.length,list:'all'},{label:'Pendientes de aprobación',count:cases.filter(state => state.phase === 'review').length,list:'review'},{label:'Intervenciones cerradas',count:cases.filter(state => state.phase === 'finished').length,list:'all'}]
   return <dl className={'operations-overview' + (compact ? ' compact' : '')} aria-label="Resumen operativo">{items.map(item => <div key={item.label}><dt>{compact ? <a href={'/demo/oficina?lista=' + item.list}>{item.label} <ArrowRight size={16} /></a> : item.label}</dt><dd>{item.count}</dd></div>)}</dl>
 }
-
-export function LivePage() { return <main className="shell workspace"><div className="view-title"><div><h1>Mapa operativo</h1><p>Consulta la flota, compara recorridos y asigna los avisos.</p></div><a className="btn btn-light" href="/demo/oficina">Ir a oficina <ArrowRight size={17} /></a></div><LiveMap /></main> }

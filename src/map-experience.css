@@ -1,0 +1,45 @@
+.city-panel .operational-map { background: #dbe8dc; isolation: isolate; overflow: clip; }
+.city-panel .operational-map > svg { aspect-ratio: 640 / 406; }
+.city-panel .map-pin { min-height: 34px; min-width: 34px; padding: 4px; border-radius: 50%; }
+.city-panel .map-pin.selected { border-width: 2px; background: white; box-shadow: 0 0 0 6px #0d807834, 0 4px 8px #10263836; }
+.city-panel .map-van { transform: translate(-50%, calc(-100% - 15px)); color: #fff; padding: 4px 8px; border-radius: 7px; }
+.city-panel .van-free { background: #13644a; }
+.city-panel .van-busy { background: #8b4c12; }
+.city-office { position: absolute; transform: translate(-50%, -50%); background: #102638; color: white; border-radius: 6px; padding: .25rem .5rem; font-size: .73rem; font-weight: 730; pointer-events: none; }
+.city-legend { position: absolute; inset: auto .65rem .65rem; display: flex; flex-wrap: wrap; gap: .25rem .65rem; width: fit-content; padding: .35rem .55rem; background: #fff; border-radius: 7px; font-size: .72rem; color: #102638; pointer-events: none; }
+.city-legend span { display: flex; align-items: center; gap: .3rem; }
+.city-legend span::before { content: ''; width: .55rem; aspect-ratio: 1; background: #13644a; border-radius: 50%; }
+.city-legend span:nth-child(2)::before { background: #8b4c12; }
+.city-legend span:nth-child(3)::before { background: #b53c47; }
+.city-arc { stroke-width: 3; stroke-dasharray: 4 5; stroke-linecap: round; }
+.city-route { stroke-width: 5; stroke-linejoin: round; stroke-linecap: round; }
+.city-message { stroke: #17684d; stroke-width: 5; stroke-linecap: round; opacity: 0; stroke-dasharray: .045 1; animation: city-message 1.4s ease-out; }
+@keyframes city-message { 0% { opacity: 0; stroke-dashoffset: .045; } 20%, 80% { opacity: 1; } 100% { opacity: 0; stroke-dashoffset: -1; } }
+.city-candidates { margin-block: .6rem; }
+.city-candidates summary { cursor: pointer; font-weight: 700; }
+.city-map-column { min-width: 0; }
+.city-journey .map-selection { min-width: 0; display: block; }
+.city-journey .live-grid { grid-template-columns: minmax(0, 1.35fr) minmax(0, 1fr); align-items: start; gap: clamp(1rem, 3vw, 2rem); }
+.journey-roles { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .3rem; margin-block: .7rem; }
+.journey-roles button { display: grid; place-items: center; align-content: center; gap: .15rem; min-height: 48px; padding: .3rem .1rem; color: #102638; background: #edf2ef; font-size: .75rem; font-weight: 700; border-radius: 7px; }
+.journey-roles button[aria-pressed=true] { background: #102638; color: white; }
+.journey-next { margin-bottom: .7rem; }
+.journey-device { padding: .8rem; border: 1px solid #cfddd6; border-radius: 12px; background: #fff; min-width: 0; }
+.journey-device .chat { box-shadow: none; min-height: 0; }
+.journey-device-chat { padding: 0; overflow: hidden; }
+.journey-device .chat-head { flex-wrap: wrap; }
+.journey-device .segmented { flex-wrap: wrap; }
+.journey-device .incoming-controls, .journey-device .form-grid { grid-template-columns: minmax(0, 1fr); }
+.journey-device .customer-actions { flex-wrap: wrap; }
+.journey-worker { font-weight: 750; margin-bottom: .6rem; }
+.journey-milestones { margin-top: .9rem; }
+.journey-milestones > div { display: flex; flex-wrap: wrap; justify-content: space-between; gap: .5rem; font-size: .85rem; }
+.journey-milestones > div time { color: #0a6b63; font-variant-numeric: tabular-nums; font-weight: 750; }
+.journey-milestones ol { list-style: none; display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: .4rem; margin: .55rem 0 0; padding: 0; }
+.journey-milestones li { display: flex; flex-direction: column; padding: .35rem; background: #edf2ef; border-top: 2px solid #afc0b9; border-radius: 4px; font-size: .68rem; overflow-wrap: anywhere; }
+.journey-milestones li[data-recorded=true] { border-color: #0d8078; background: #e6f4ec; }
+.journey-operations { display: flex; flex-wrap: wrap; gap: .65rem; margin-top: 1rem; }
+.journey-operations a { display: inline-flex; gap: .45rem; align-items: center; min-height: 44px; padding: .4rem .8rem; background: white; border: 1px solid #cfddd6; border-radius: 8px; color: #102638; font-weight: 700; }
+@media (min-width: 961px) { .city-journey .city-map-column { position: sticky; top: 5rem; } }
+@media (max-width: 960px) { .city-journey .live-grid { grid-template-columns: minmax(0, 1fr); } }
+@media (prefers-reduced-motion: reduce) { .city-message { animation: none; stroke-dasharray: .015 .035; opacity: .7; } }

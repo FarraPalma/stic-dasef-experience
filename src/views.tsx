@@ -30,7 +30,7 @@ function TypeTag({ type }: { type: NoticeType }) {
   return <span className={'notice-tag notice-' + type}>{noticeTypes[type]}</span>
 }
 
-function ClaimDetails({ type }: { type: NoticeType }) {
+export function ClaimDetails({ type }: { type: NoticeType }) {
   const notice = notices[type]
   return <dl className="claim-details">
     <div><dt><Shield /> Procedencia</dt><dd>{notice.origin}</dd></div>
@@ -48,7 +48,7 @@ function Appointment({ slot, arrival }: { slot: Slot; arrival?: boolean }) {
   </dl>
 }
 
-function Deadline({ state, workspace, now, compact }: { state: Demo; workspace: Workspace; now: number; compact?: boolean }) {
+export function Deadline({ state, workspace, now, compact }: { state: Demo; workspace: Workspace; now: number; compact?: boolean }) {
   const type = state.type
   if (!isPriority(type)) return null
   const by = deadline(state)!
@@ -102,13 +102,13 @@ function Assignment({ state, workspace, now, send }: { state: Demo; workspace: W
   </select>{suggestion && <small className="muted">{state.type === 'diy' ? 'Propuesta por proximidad' : 'Primera disponibilidad'} · {workerName(suggestion.worker)}</small>}</div>
 }
 
-function PriorityActions({ state, workspace, now, send }: { state: Demo; workspace: Workspace; now: number; send: (action: Action) => void }) {
+function PriorityActions({ state, workspace, now, send, openField }: { state: Demo; workspace: Workspace; now: number; send: (action: Action) => void; openField?: () => void }) {
   const plan = state.plan
   if (state.type === 'guard') {
     if (state.phase === 'awaitGuard') return <div className="review">
       <h3>Aviso enviado a {workerName(state.guardWorker!)}</h3>
       <p>Tiempo para responder · <strong>{remainingText(state.responseBy! - now)}</strong></p>
-      <div className="actions"><a className="btn btn-primary" href="/demo/trabajador">Abrir app del trabajador <ArrowRight size={17} /></a>
+      <div className="actions">{openField ? <button className="btn btn-primary" onClick={openField}>Abrir app del trabajador <ArrowRight size={17} /></button> : <a className="btn btn-primary" href="/demo/trabajador">Abrir app del trabajador <ArrowRight size={17} /></a>}
         <button className="btn btn-light" onClick={() => send({ type: 'simulateTimeout' })}>Simular falta de respuesta</button></div>
     </div>
     return <div className="review"><h3>Escalado excepcional al responsable</h3>
@@ -141,7 +141,7 @@ function ConfirmReject({ label, confirm }: { label: string; confirm: () => void 
   return asked ? <span className="inline-confirm" role="alert"><span>¿Quieres {label.toLowerCase()}?</span><button className="btn btn-danger" onClick={confirm}>Confirmar rechazo</button><button className="btn btn-light" onClick={() => setAsked(false)}>Cancelar</button></span> : <button className="btn btn-light" onClick={() => setAsked(true)}>{label}</button>
 }
 
-function OfficeActions({ state, workspace, now }: { state: Demo; workspace: Workspace; now: number }) {
+export function OfficeActions({ state, workspace, now, openRole }: { state: Demo; workspace: Workspace; now: number; openRole?: (role: 'chat' | 'field') => void }) {
   const [editing, setEditing] = useState(false)
   const send = (action: Action) => caseAction(state.type, action)
   const priority = isPriority(state.type)
@@ -164,9 +164,9 @@ function OfficeActions({ state, workspace, now }: { state: Demo; workspace: Work
   if (state.phase === 'negotiating') return <div className="inline-notice">
     <MessageCircle size={21} /><div><strong>{state.offer ? 'En espera de la respuesta del cliente' : 'Conversación iniciada'}</strong>
       <p>{state.offer ? slotText(state.offer) : 'Responde como cliente para proponer una franja.'}</p></div>
-    <a className="btn btn-primary" href={'/demo/whatsapp?aviso=' + state.type}>Abrir WhatsApp <ArrowRight size={17} /></a>
+    {openRole ? <button className="btn btn-primary" onClick={() => openRole('chat')}>Abrir WhatsApp <ArrowRight size={17} /></button> : <a className="btn btn-primary" href={'/demo/whatsapp?aviso=' + state.type}>Abrir WhatsApp <ArrowRight size={17} /></a>}
   </div>
-  if (priority && ['routing', 'awaitGuard', 'review'].includes(state.phase)) return <PriorityActions state={state} workspace={workspace} now={now} send={send} />
+  if (priority && ['routing', 'awaitGuard', 'review'].includes(state.phase)) return <PriorityActions state={state} workspace={workspace} now={now} send={send} openField={openRole && (() => openRole('field'))} />
   if (state.phase === 'review' && state.offer) {
     const canApprove = free(state.offer, workspace, state.type)
     return <div className="review">
@@ -182,7 +182,7 @@ function OfficeActions({ state, workspace, now }: { state: Demo; workspace: Work
   if (state.appointment) return <div className="review">
     <h3>{state.phase === 'finished' ? 'Intervención finalizada' : 'Intervención en agenda'}</h3>
     <Appointment slot={state.appointment} arrival={priority} />
-    <a className="btn btn-light" href="/demo/trabajador">Abrir agenda del trabajador <ArrowRight size={17} /></a>
+    {openRole ? <button className="btn btn-light" onClick={() => openRole('field')}>Abrir intervención del trabajador <ArrowRight size={17} /></button> : <a className="btn btn-light" href="/demo/trabajador">Abrir agenda del trabajador <ArrowRight size={17} /></a>}
   </div>
   return <p className="inline-notice">El aviso se ha rechazado.</p>
 }
@@ -207,7 +207,7 @@ function Agenda({ workspace, worker }: { workspace: Workspace; worker?: WorkerId
   </div></div>
 }
 
-function RouteComparison({ state, workspace }: { state: Demo; workspace: Workspace }) {
+export function RouteComparison({ state, workspace }: { state: Demo; workspace: Workspace }) {
   const slot = state.appointment ?? state.offer
   if (!slot || !state.conventional) return null
   const routes = [state.conventional, slot].map(item => ({ ...routeLeg(item, workspace), slot: item }))
@@ -277,7 +277,7 @@ function GuardConfig({ settings, state }: { settings: GuardSettings; state: Demo
 
 const historyTime = new Intl.DateTimeFormat('es-ES', { hour: '2-digit', minute: '2-digit', second: '2-digit', timeZone: 'Europe/Madrid' })
 
-function Progress({ state }: { state: Demo }) {
+export function Progress({ state }: { state: Demo }) {
   const priority = isPriority(state.type)
   const steps = [
     { icon: BellRing, title: 'Aviso recibido', text: notices[state.type].origin },
@@ -384,7 +384,7 @@ function MessageList({ state, recipient }: { state: Demo; recipient: 'client' | 
   </div>
 }
 
-function Conversation({ state }: { state: Demo }) {
+export function Conversation({ state }: { state: Demo }) {
   const notice = notices[state.type]
   const [recipient, setRecipient] = useState<'client' | 'worker' | 'manager'>('client')
   const [reply, setReply] = useState('')
@@ -433,7 +433,7 @@ export function WhatsApp() {
   </main>
 }
 
-function WorkerJob({ state, worker, workspace, now, compact = false, openWork }: { state: Demo; worker: WorkerId; workspace: Workspace; now: number; compact?: boolean; openWork?: () => void }) {
+export function WorkerJob({ state, worker, workspace, now, compact = false, openWork, openChat }: { state: Demo; worker: WorkerId; workspace: Workspace; now: number; compact?: boolean; openWork?: () => void; openChat?: () => void }) {
   const notice = notices[state.type]
   const slot = state.appointment
   const next = nextStep(state)
@@ -446,7 +446,7 @@ function WorkerJob({ state, worker, workspace, now, compact = false, openWork }:
     <div className="customer-actions"><a href={'tel:' + notice.phone.replaceAll(' ', '')}><Phone size={17} /> Llamar al cliente</a><a href={'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(notice.address + ', ' + notice.area)} target="_blank" rel="noopener noreferrer"><MapPin size={17} /> Cómo llegar</a></div>
     {!closing && <Deadline state={state} workspace={workspace} now={now} />}
     {awaiting && <><p className="guard-response">Responde en <strong>{remainingText(state.responseBy! - now)}</strong>. Tu turno autoriza la intervención.</p><div className="actions worker-primary-actions"><button className="btn btn-primary" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: true })}>Aceptar guardia</button><ConfirmReject label="Rechazar guardia" confirm={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: false })} /></div></>}
-    {!slot && state.reservedBy === worker && <a className="btn btn-primary worker-action" href={'/demo/whatsapp?aviso=' + state.type}>Concertar cita por WhatsApp</a>}
+    {!slot && state.reservedBy === worker && (openChat ? <button className="btn btn-primary worker-action" onClick={openChat}>Concertar cita por WhatsApp</button> : <a className="btn btn-primary worker-action" href={'/demo/whatsapp?aviso=' + state.type}>Concertar cita por WhatsApp</a>)}
     {slot && next && <button className="btn btn-primary worker-action" onClick={() => caseAction(state.type, { type: 'advance', actor: worker })}>{next.label} <ArrowRight size={18} /></button>}
     {closing && (compact ? <button className="btn btn-primary worker-action" onClick={openWork}>Completar parte <ArrowRight size={18} /></button> : <ReportForm state={state} worker={worker} />)}
     <p className="action-feedback" role="status">{state.history.at(-1)?.text}</p>
