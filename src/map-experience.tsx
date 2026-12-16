@@ -1,3 +1,4 @@
+import { Coordination } from './coordination'
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, MessageCircle, Smartphone, Truck } from 'lucide-react'
 import type { CityFrame } from './cinematic-city'
@@ -193,6 +194,23 @@ export function MapExperience() {
     setPreview(step)
   }
 
+  const guidePanel = <section className="cinematic-guide" aria-label="Guía de la demo">
+      <div className="cinematic-guide-inner">
+        <div>
+          <div className="cinematic-dots" role="group" aria-label="Etapas">{shots.map((item, index) =>
+            <button type="button" key={item.title} aria-label={item.title} aria-current={index === current ? 'step' : undefined} onClick={() => navigate(index)} />)}</div>
+          <strong>{guide.title}</strong><p>{guide.detail}</p>
+        </div>
+        <div className="cinematic-actions">
+          <button onClick={() => navigate(Math.max(0, current - 1))} disabled={current === 0}>Anterior</button>
+          <button onClick={() => { if (!playing && (preview === undefined || current === shots.length - 1)) setPreview(0); setPlaying(!playing) }}>{playing ? 'Pausar' : 'Reproducir'}</button>
+          <button onClick={() => navigate(Math.min(shots.length - 1, current + 1))} disabled={current === shots.length - 1}>Siguiente</button>
+          {preview === undefined ? <button onClick={() => reset.current?.showModal()}>Reiniciar</button> :
+            <button onClick={leavePreview}>Volver al aviso</button>}
+        </div>
+      </div>
+    </section>
+
   return <main className="shell workspace map-experience">
     <header className="cinematic-heading">
       <div><h1>De la alerta al informe</h1><p>Sigue una intervención de DASEF en la ciudad, desde el primer aviso hasta el parte firmado.</p></div>
@@ -201,7 +219,8 @@ export function MapExperience() {
         <button aria-pressed={intake === 'field'} onClick={() => { setIntake('field'); setPreview(undefined); setPlaying(false) }}>El trabajador acepta</button>
       </div>
     </header>
-    <LiveMap shot={preview === undefined ? undefined : guide.shot}
+    <LiveMap guidePanel={guidePanel} shot={preview === undefined ? undefined : guide.shot}
+      renderCoordination={preview === 3 ? (item, now) => <Coordination state={item} now={now} /> : undefined}
       previewStep={preview} onNotice={followNotice} requestedNotice={requestedNotice}
       renderCase={item => <CaseExperience key={item.type + intake} state={item} intake={intake} leavePreview={leavePreview} previewRole={preview === undefined ? undefined : guide.role} />}
       renderMilestones={(item, now) => <Milestones state={item} now={now} />} />
@@ -217,22 +236,6 @@ export function MapExperience() {
       {operation === 'guard' && <><section className="panel side-panel"><h2>Calendario y configuración de guardias</h2>
         <GuardConfig settings={workspace.guard} state={workspace.cases.guard} />
       </section><GuardSummary /></>}
-    </section>
-    <section className="cinematic-guide" aria-label="Guía de la demo">
-      <div className="cinematic-guide-inner">
-        <div>
-          <div className="cinematic-dots" role="group" aria-label="Etapas">{shots.map((item, index) =>
-            <button type="button" key={item.title} aria-label={item.title} aria-current={index === current ? 'step' : undefined} onClick={() => navigate(index)} />)}</div>
-          <strong>{guide.title}</strong><p>{guide.detail}</p>
-        </div>
-        <div className="cinematic-actions">
-          <button onClick={() => navigate(Math.max(0, current - 1))} disabled={current === 0}>Anterior</button>
-          <button onClick={() => { if (!playing && (preview === undefined || current === shots.length - 1)) setPreview(0); setPlaying(!playing) }}>{playing ? 'Pausar' : 'Reproducir'}</button>
-          <button onClick={() => navigate(Math.min(shots.length - 1, current + 1))} disabled={current === shots.length - 1}>Siguiente</button>
-          {preview === undefined ? <button onClick={() => reset.current?.showModal()}>Reiniciar</button> :
-            <button onClick={leavePreview}>Volver al aviso</button>}
-        </div>
-      </div>
     </section>
     <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se reiniciarán los cinco avisos y sus relojes en este navegador.</p>
       <div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div>

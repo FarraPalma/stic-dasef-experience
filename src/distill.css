@@ -135,3 +135,33 @@
   .app-worker .worker-workspace { padding-top: 18px; }
   .app-worker .worker-action { margin-bottom: 10px; }
 }
+
+.guard-deadlines { display: grid; gap: 8px; padding: 10px 12px; border: 1px solid #dce5e2; border-radius: 12px; background: var(--notice-paper, #f3f6f5); }
+.guard-deadlines .guard-response { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; margin: 0; padding: 0 0 8px; border-bottom: 1px solid #dce5e2; }
+.guard-deadlines .guard-response strong { font-size: 1.5rem; font-variant-numeric: tabular-nums; }
+.guard-deadlines .guard-response small { grid-column: 1 / -1; }
+.guard-deadlines .deadline-box { padding: 0; margin: 0; background: transparent; }
+.guard-deadlines .deadline-box time { font-size: 1rem; }
+.whatsapp-workspace .bubble, .journey-device .bubble { max-width: 84%; }
+.worker-workspace :is(.report-form, .fleet-panel) { font-size: 16px; }
+.worker-workspace :is(.report-form, .fleet-panel) label { font-size: 14px; }
+.worker-workspace :is(.report-form, .fleet-panel) :is(input:not([type=checkbox]), select, .btn) { min-height: 44px; }
+.worker-workspace .customer-actions a { display: inline-flex; align-items: center; min-height: 44px; }
+@media (max-width: 700px) {
+  .whatsapp-workspace .view-title { padding-block: 0; margin-block: 0 8px; gap: 6px; }
+  .whatsapp-workspace .view-title h1 { font-size: 1.55rem; }
+  .whatsapp-workspace .view-title p { font-size: .82rem; margin-block: 0; }
+  .whatsapp-workspace .notice-picker { margin-block: 0 8px; }
+  .whatsapp-workspace .chat-log { min-height: 170px; height: clamp(170px, calc(100dvh - 450px), 380px); }
+  .whatsapp-workspace .chat-log:has(.chat-empty) { min-height: 200px; height: 220px; }
+  .whatsapp-workspace .chat-controls { padding: 10px 12px; }
+  .app-worker { padding-bottom: calc(76px + env(safe-area-inset-bottom)); }
+  html:has(.worker-tabs) { scroll-padding-bottom: calc(82px + env(safe-area-inset-bottom)); }
+}
+@media (max-width: 700px) {
+  .app-operations .whatsapp-workspace .view-title {
+    display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: start;
+    padding-bottom: 4px; margin-bottom: 8px; border: 0;
+  }
+  .app-operations .whatsapp-workspace .view-title h1 { font-size: 1.55rem; margin-top: 0; }
+}

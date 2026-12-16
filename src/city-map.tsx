@@ -40,6 +40,13 @@ export function CityMap() {
   return <>
     <rect width={cityWidth} height={cityHeight} fill="#dbe8dc" />
     <path d="M0 235C120 198 180 170 218 99S300 20 430 0H330C258 20 215 36 183 94S90 175 0 202Z" fill="#a5cbce" />
+    {Array.from({ length: 10 }, (_, index) => {
+      const i = index - 1
+      return <g key={i} fill="none" stroke="#929d9e" strokeWidth="7">
+        <path d={'M' + project([i, -1]) + 'L' + project([i, 8])} />
+        <path d={'M' + project([-1, i]) + 'L' + project([9, i])} />
+      </g>
+    })}
     {blocks.filter(({ x, y }) => !(y >= 5 && x <= 2)).map(({ x, y, style }) =>
       <polygon key={x + ':' + y} points={[[.09,.09],[.91,.09],[.91,.91],[.09,.91]].map(([a,b]) => project([x + a,y + b]).join(',')).join(' ')} fill={style < 4 ? '#b7d2b8' : '#cddbd0'} />)}
     {blocks.filter(({ x, y }) => !(y >= 5 && x <= 2)).map(({ x, y, style }) => {

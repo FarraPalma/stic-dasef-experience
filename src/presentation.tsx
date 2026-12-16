@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { ArrowLeft, ArrowRight, Check, MapPin, Maximize, MessageCircle, Phone } from 'lucide-react'
+import { ArrowLeft, ArrowRight, MapPin, Maximize, MessageCircle, Phone } from 'lucide-react'
 import { labels, remainingText, deadline } from './demo'
 import { OperationsOverview } from './live'
 import { FleetPresentation } from './fleet'
@@ -7,6 +7,7 @@ import { calendar } from './planning'
 import { notices, time, workerName, workers } from './scenarios'
 import { presentationSettings, sceneKinds, slides, type SceneKind } from './slides'
 import { useClock, useDemo } from './store'
+import { Coordination } from './coordination'
 import './presentation.css'
 
 function SceneVisual({ kind }: { kind: SceneKind }) {
@@ -26,7 +27,7 @@ function SceneVisual({ kind }: { kind: SceneKind }) {
   if (kind === 'direction') return <OperationsOverview compact />
   if (kind === 'fleet') return <FleetPresentation />
   if (kind === 'call') return <div className="scene-call-art"><Phone size={38} /><strong>{notice.phone}</strong><p>{notice.customer}</p><span>Llamada simulada desde oficina</span></div>
-  if (kind === 'conversation') return <div className="scene-conversation-art" aria-label="Coordinación de la visita"><div><strong>Cliente</strong><p>Concierta su cita por WhatsApp.</p></div><div><strong>Oficina</strong><p>Revisa y aprueba la propuesta.</p><Check size={20} /></div><div><strong>Trabajador</strong><p>Recibe mapa, dirección y plazos.</p></div><span>La salida se comunica al iniciar el desplazamiento.</span></div>
+  if (kind === 'conversation') return <Coordination state={state} now={now} />
   if (kind === 'worker') {
     const job = workspace.cases.guard
     return <div className="scene-phone"><div className="scene-phone-head"><span>DASEF</span><span>Equipo de campo</span></div><p>Inicio · Siguiente trabajo</p><h2>{notices.guard.title}</h2><span className="scene-phone-status">{labels[job.phase]}</span><div className="scene-phone-time"><span>Plazo máximo de llegada · 3 h</span><strong>{job.arrivedAt ? 'Llegada registrada' : remainingText(Math.max(0, deadline(job)! - now))}</strong></div><p><MapPin size={16} /> {notices.guard.address}</p><div className="scene-phone-foot">Inicio · Trabajos · Disponibles · Vehículo</div></div>
@@ -36,6 +37,7 @@ function SceneVisual({ kind }: { kind: SceneKind }) {
 
 export function Presentation() {
   const [index, setIndex] = useState(() => Math.min(slides.length - 1, Math.max(0, (Number(new URLSearchParams(location.search).get('diapositiva')) || 1) - 1)) | 0)
+  const [notesOpen, setNotesOpen] = useState(false)
   const [isFullscreen, setIsFullscreen] = useState(false)
   const [fullscreenError, setFullscreenError] = useState(false)
   const workspace = useDemo()
@@ -75,6 +77,7 @@ export function Presentation() {
   return <main className="presentation stage-shell">
     <div className="presentation-head"><a href="/" className="stage-return" aria-label="Volver al inicio"><ArrowLeft size={17} /> {presentationSettings.title}</a><p className="presentation-topic">{index + 1} / {slides.length} · {slide.title}</p><button className="btn btn-light" onClick={fullscreen}><Maximize size={17} /> {isFullscreen ? 'Salir de pantalla completa' : 'Pantalla completa'}</button></div>
     {fullscreenError && <p role="status">Usa la opción de pantalla completa de tu navegador.</p>}
+    <div className="stage-body" data-notes={notesOpen}>
     <section key={index} className={'slide scene scene-' + kind} aria-label={slide.title} aria-live="polite">
       {kind === 'cover' && <img className="scene-photo" src="/tecnico-dasef.webp" alt="" />}
       <div className="slide-content"><h1>{slide.headline}</h1><p>{summary}</p>
@@ -83,9 +86,13 @@ export function Presentation() {
       <div className="scene-visual"><SceneVisual kind={kind} /></div>
       {kind === 'cover' && <p className="scene-signature">STIC <span>×</span> Grupo DASEF</p>}
       {kind === 'reserved' && <span className="scene-reserved-label">{index === 11 ? 'Espacio reservado' : 'Evolución prevista'}</span>}
+      {kind === 'conversation' && <p className="scene-clarification">La salida se comunica al iniciar el desplazamiento.</p>}
     </section>
+    {notesOpen && <aside className="stage-notes" id="stage-notes"><h2>Notas del presentador</h2><p>{slide.body}</p>{slide.points && <ul>{slide.points.map(point => <li key={point}>{point}</li>)}</ul>}</aside>}
+    </div>
+    <div className="stage-navigation">
     <div className="slide-progress" role="progressbar" aria-label="Progreso de la presentación" aria-valuemin={1} aria-valuenow={index + 1} aria-valuemax={slides.length}><span style={{ transform: `scaleX(${(index + 1) / slides.length})` }} /></div>
-    <div className="presentation-controls"><button className="icon-btn" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Diapositiva anterior"><ArrowLeft /></button><select aria-label="Ir a diapositiva" value={index} onChange={event => go(Number(event.target.value))}>{slides.map((item, i) => <option key={item.title} value={i}>{i + 1} / {slides.length} · {item.title}</option>)}</select><button className="icon-btn" onClick={() => go(index + 1)} disabled={index === slides.length - 1} aria-label="Diapositiva siguiente"><ArrowRight /></button><span className="stage-keyboard-hint">Avance manual · Flechas para navegar</span></div>
-    <details className="stage-notes" key={'notes-' + index}><summary>Notas del presentador</summary><p>{slide.body}</p>{slide.points && <ul>{slide.points.map(point => <li key={point}>{point}</li>)}</ul>}</details>
+    <div className="presentation-controls"><button className="icon-btn" onClick={() => go(index - 1)} disabled={index === 0} aria-label="Diapositiva anterior"><ArrowLeft /></button><select aria-label="Ir a diapositiva" value={index} onChange={event => go(Number(event.target.value))}>{slides.map((item, i) => <option key={item.title} value={i}>{i + 1} / {slides.length} · {item.title}</option>)}</select><button className="icon-btn" onClick={() => go(index + 1)} disabled={index === slides.length - 1} aria-label="Diapositiva siguiente"><ArrowRight /></button><button className="btn btn-light" aria-expanded={notesOpen} aria-controls="stage-notes" onClick={() => setNotesOpen(value => !value)}>Notas del presentador</button></div>
+    </div>
   </main>
 }

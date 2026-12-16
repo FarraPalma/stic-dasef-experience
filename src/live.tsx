@@ -29,8 +29,10 @@ export function RoutePreview({ from, to }: { from: Point; to: Point }) {
   </svg>
 }
 
-export function LiveMap({ worker, renderCase, renderMilestones, shot, previewStep, onNotice, requestedNotice }: {
+export function LiveMap({ worker, renderCase, renderMilestones, shot, previewStep, onNotice, requestedNotice, renderCoordination, guidePanel }: {
   worker?: WorkerId
+  guidePanel?: ReactNode
+  renderCoordination?: (state: Demo, now: number) => ReactNode
   renderCase?: (state: Demo) => ReactNode
   renderMilestones?: (state: Demo, now: number) => ReactNode
   shot?: CityFrame['shot']
@@ -125,7 +127,7 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
         return { id: item.id, point: workerPosition(workspace, item.id, visualNow), color: free ? '#129654' : '#e98720', label: item.name + (free ? ' · Libre' : ' · Ocupado') }
       }),
       ...(state && destination ? [{ id: state.type, point: destination, color: state.phase === 'finished' ? '#129654' : '#d33449',
-        label: state.phase === 'finished' ? 'Parte cerrado' : notices[state.type].id, selected: true }] : []),
+        label: notices[state.type].id + ' · ' + labels[state.phase], selected: true }] : []),
     ]
     const routes: CityLine[] = fleet.flatMap(item => {
       const current = workerPosition(workspace, item.id, visualNow)
@@ -192,17 +194,19 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
     </div>
     </details>
     </div>
+    {state && renderCoordination && <>{renderCoordination(state, now)}{guidePanel}</>}
     <div className="live-grid">
       <div className="city-map-column">
         <div className="operational-map" role="group" aria-label="Mapa operativo interactivo">
           {renderCase ? <Suspense fallback={<div className="cinematic-loading">{map}</div>}>
             <CinematicCity frame={frame} fallback={map} />
           </Suspense> : map}
-          {renderCase && <>
-            <div className="cinematic-legend"><span>Libre</span><span>Ocupado</span><span>Aviso</span></div>
-            {state && <div className="cinematic-clock"><strong>{remainingText((state.closedAt ?? now) - state.receivedAt)}</strong><span>Desde la recepción</span></div>}
-          </>}
         </div>
+        {renderCase && <div className="cinematic-map-strip">
+          <div className="cinematic-legend"><span>Libre</span><span>Ocupado</span><span>Aviso</span></div>
+          {state && <div className="cinematic-clock"><strong>{remainingText((state.closedAt ?? now) - state.receivedAt)}</strong><span>Desde la recepción</span></div>}
+          {state && renderMilestones?.(state, now)}
+        </div>}
       </div>
     <div className="map-selection">{state ? <>
       {!renderCase && picker}
@@ -216,7 +220,7 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
       </article>)}
       </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>{renderCase ? 'Abrir expediente en oficina' : 'Abrir intervención'} <ArrowRight size={16} /></a>
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
-    {state && renderMilestones?.(state, now)}
+    {(!state || !renderCoordination) && guidePanel}
     <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => {
       const status = workerStatus(workspace, person.id, now)
       return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span>

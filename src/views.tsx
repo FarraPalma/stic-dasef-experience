@@ -444,8 +444,11 @@ export function WorkerJob({ state, worker, workspace, now, compact = false, open
     <div className="claim-heading"><div><h2>{notice.title}</h2><p>{notice.customer} · {notice.id}</p></div></div>
     <p className="worker-address"><MapPin size={19} /> {notice.address} · {notice.area}</p>
     <div className="customer-actions"><a href={'tel:' + notice.phone.replaceAll(' ', '')}><Phone size={17} /> Llamar al cliente</a><a href={'https://www.google.com/maps/dir/?api=1&destination=' + encodeURIComponent(notice.address + ', ' + notice.area)} target="_blank" rel="noopener noreferrer"><MapPin size={17} /> Cómo llegar</a></div>
-    {!closing && <Deadline state={state} workspace={workspace} now={now} />}
-    {awaiting && <><p className="guard-response">Responde en <strong>{remainingText(state.responseBy! - now)}</strong>. Tu turno autoriza la intervención.</p><div className="actions worker-primary-actions"><button className="btn btn-primary" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: true })}>Aceptar guardia</button><ConfirmReject label="Rechazar guardia" confirm={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: false })} /></div></>}
+    {!closing && <div className={awaiting ? 'guard-deadlines' : undefined}>
+      {awaiting && <p className="guard-response"><span>Plazo de respuesta</span><strong>{remainingText(state.responseBy! - now)}</strong><small>Tu turno autoriza la intervención.</small></p>}
+      <Deadline state={state} workspace={workspace} now={now} />
+    </div>}
+    {awaiting && <div className="actions worker-primary-actions"><button className="btn btn-primary" onClick={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: true })}>Aceptar guardia</button><ConfirmReject label="Rechazar guardia" confirm={() => caseAction(state.type, { type: 'guardReply', actor: worker, accepted: false })} /></div>}
     {!slot && state.reservedBy === worker && (openChat ? <button className="btn btn-primary worker-action" onClick={openChat}>Concertar cita por WhatsApp</button> : <a className="btn btn-primary worker-action" href={'/demo/whatsapp?aviso=' + state.type}>Concertar cita por WhatsApp</a>)}
     {slot && next && <button className="btn btn-primary worker-action" onClick={() => caseAction(state.type, { type: 'advance', actor: worker })}>{next.label} <ArrowRight size={18} /></button>}
     {closing && (compact ? <button className="btn btn-primary worker-action" onClick={openWork}>Completar parte <ArrowRight size={18} /></button> : <ReportForm state={state} worker={worker} />)}

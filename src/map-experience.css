@@ -120,3 +120,50 @@
 .journey-operations button[aria-expanded=true] { color: white; background: #102638; }
 .journey-operation:not([hidden]) { display: grid; gap: 1rem; margin-block: 1rem; scroll-margin-top: 1rem; }
 html:has(.cinematic-guide) { scroll-padding-bottom: 8rem; }
+
+.map-experience { padding-bottom: 24px; }
+.cinematic-guide { position: static; border-radius: 12px; box-shadow: none; margin-block: 12px; }
+html:has(.cinematic-guide) { scroll-padding-bottom: 16px; }
+.cinematic-heading { margin-bottom: 8px; align-items: center; }
+.cinematic-heading h1 { font-size: clamp(30px, 3.25vw, 56px); }
+.cinematic-heading p { max-width: 72ch; margin-block: 4px; }
+.city-journey .live-grid { align-items: start; }
+.city-journey .operational-map { min-height: clamp(340px, calc(100dvh - 322px), 720px); height: auto; }
+.cinematic-map-strip { display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; gap: 4px 12px; background: #e9f0ed; padding: 8px 12px; }
+.cinematic-map-strip :is(.cinematic-legend, .cinematic-clock) { position: static; }
+.cinematic-map-strip .cinematic-clock { padding: .2rem .55rem; }
+.cinematic-map-strip .journey-milestones { grid-column: 1 / -1; margin: 0; padding: 0; background: transparent; }
+.cinematic-map-strip .journey-milestones ol { grid-template-columns: repeat(8, minmax(0, 1fr)); margin: 0; }
+.cinematic-map-strip .journey-milestones > div { display: none; }
+.cinematic-label::after { content: ''; pointer-events: none; position: absolute; width: 1px; height: var(--leader, 0); left: 50%; top: 100%; background: #102638; }
+.city-journey > .coordination { margin-bottom: 12px; }
+.device-phone .device-bar i { display: none; }
+.device-phone .journey-device { border-radius: 21px; }
+.device-phone .journey-device .chat { border: 0; border-radius: inherit; }
+.device-phone .journey-device .worker-job { padding: 0; }
+.city-route { filter: drop-shadow(0 1px 1px #102638); }
+@media (max-width: 700px) {
+  .city-journey > .coordination { grid-template-columns: 1fr; }
+  .cinematic-map-strip .journey-milestones ol { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .city-journey .operational-map { min-height: 320px; }
+}
+@media (min-width: 1000px) {
+  .map-experience.workspace { padding-top: 10px; }
+  .city-journey .map-selection { padding: .65rem .8rem; }
+  .city-journey .journey-roles { margin-block: .4rem; }
+  .city-journey .journey-roles button { min-height: 42px; }
+}
+@media (prefers-reduced-motion: reduce) {
+  .city-panel .city-message { animation: none !important; }
+}
+.cinematic-label[data-leader=above]::after { top: auto; bottom: 100%; }
+.cinematic-label { position: absolute; inset: 0 auto auto 0; }
+.cinematic-label::after { left: var(--leader-x, 50%); }
+@media (min-width: 1000px) and (max-height: 920px) {
+  .app:has(.map-experience) > .topbar .header-layout { min-height: 50px; }
+  .map-experience .cinematic-heading h1 { font-size: clamp(32px, 2.7vw, 44px); }
+  .map-experience .cinematic-controls { margin-bottom: 6px; }
+  .map-experience .city-journey .operational-map { min-height: clamp(300px, calc(100dvh - 430px), 480px); }
+  .map-experience .cinematic-map-strip .journey-milestones li { padding: .2rem .3rem; }
+  .map-experience .cinematic-guide { padding-block: .55rem; margin-block: 8px; }
+}
