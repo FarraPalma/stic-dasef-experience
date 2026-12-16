@@ -99,7 +99,6 @@ function marker(data: CityMarker) {
   tip.rotation.x = Math.PI
   tip.position.y = .96
   head.position.y = 2.03
-  head.castShadow = true
   const tag = document.createElement('span')
   tag.className = 'cinematic-label'
   tag.dataset.selected = String(Boolean(data.selected))
@@ -139,6 +138,8 @@ export function CinematicCity({ frame, fallback }: { frame: CityFrame; fallback:
     city(scene)
     renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
     renderer.shadowMap.enabled = true
+    renderer.shadowMap.autoUpdate = false
+    renderer.shadowMap.needsUpdate = true
     const labels = new CSS2DRenderer()
     labels.domElement.className = 'cinematic-labels'
     host.append(renderer.domElement, labels.domElement)
@@ -222,7 +223,7 @@ export function CinematicCity({ frame, fallback }: { frame: CityFrame; fallback:
 
     let last = 0
     renderer.setAnimationLoop(now => {
-      if (document.hidden || !host.clientWidth) return
+      if (document.hidden || !host.clientWidth || now - last < 30) return
       const data = latest.current
       if (previous !== data) {
         if (data.drive && (!previous?.drive || previous.drive.id !== data.drive.id)) driveAt = now
