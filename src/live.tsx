@@ -207,6 +207,7 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
           {state && <div className="cinematic-clock"><strong>{remainingText((state.closedAt ?? now) - state.receivedAt)}</strong><span>Desde la recepción</span></div>}
           {state && renderMilestones?.(state, now)}
         </div>}
+        {(!state || !renderCoordination) && guidePanel}
       </div>
     <div className="map-selection">{state ? <>
       {!renderCase && picker}
@@ -220,7 +221,6 @@ export function LiveMap({ worker, renderCase, renderMilestones, shot, previewSte
       </article>)}
       </details><a className="btn btn-light" href={worker ? '/demo/trabajador?aviso=' + state.type + '&trabajador=' + worker : '/demo/oficina?aviso=' + state.type} onClick={() => dispatch({ type: 'select', notice: state.type })}>{renderCase ? 'Abrir expediente en oficina' : 'Abrir intervención'} <ArrowRight size={16} /></a>
     </> : <p>No hay avisos con estos filtros.</p>}</div></div>
-    {(!state || !renderCoordination) && guidePanel}
     <div className="map-fleet" aria-label="Estado de la flota">{fleet.map(person => {
       const status = workerStatus(workspace, person.id, now)
       return <span key={person.id}><strong>{person.initials}</strong>{person.name}<small><FleetMapLabel worker={person.id} /> · {status === 'available' ? 'Disponible' : status === 'busy' ? 'Agenda ocupada' : labels[status]}</small></span>

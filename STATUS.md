@@ -5,7 +5,7 @@
 - Ciudad 3D con asfalto, cruces, puentes, fachadas y furgonetas orientadas al trayecto. Cámara encuadrada con los puntos del aviso, etiquetas con separación y líneas guía, ruta activa con contorno y agenda discontinua. Guía, reloj e hitos integrados en el escenario.
 - Presentación de 15 escenas en lienzo 16:9, con controles y notas dentro del presupuesto de pantalla. Plano conjunto de oficina, WhatsApp y trabajador a partir del mismo expediente. Ajustes de jerarquía, plazos y tactilidad en las vistas móviles.
 - Verificación en Chromium a 1366×768 y 1920×1080 en ventana y pantalla completa, con las notas cerradas y abiertas. Vistas móviles a 360, 390 y 430 px. Cinco circuitos con cierre de parte, sincronización entre pestañas, filtros y movimiento reducido. Pruebas de flota, build y revisión de WebGL.
-- Publicación en la rama `main` del repositorio dedicado. Netlify gestiona el despliegue conectado.
+- Cambios publicados en `main` en GitHub. Netlify omitió el despliegue de producción porque la cuenta superó su límite de créditos.
 
 ## Control de furgonetas · 12 de diciembre de 2026
 

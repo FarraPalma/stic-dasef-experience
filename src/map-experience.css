@@ -163,7 +163,17 @@ html:has(.cinematic-guide) { scroll-padding-bottom: 16px; }
   .app:has(.map-experience) > .topbar .header-layout { min-height: 50px; }
   .map-experience .cinematic-heading h1 { font-size: clamp(32px, 2.7vw, 44px); }
   .map-experience .cinematic-controls { margin-bottom: 6px; }
-  .map-experience .city-journey .operational-map { min-height: clamp(300px, calc(100dvh - 430px), 480px); }
+  .map-experience .city-journey .operational-map { min-height: clamp(300px, calc(100dvh - 454px), 480px); }
   .map-experience .cinematic-map-strip .journey-milestones li { padding: .2rem .3rem; }
   .map-experience .cinematic-guide { padding-block: .55rem; margin-block: 8px; }
+}
+.city-map-column .cinematic-guide { margin: 0; border-radius: 0; box-shadow: none; }
+.city-map-column .cinematic-guide-inner { align-items: center; }
+.city-map-column .cinematic-dots { margin-bottom: 0; }
+@media (min-width: 1000px) and (max-height: 920px) {
+  .map-experience .city-map-column .cinematic-guide { margin: 0; }
+  .city-journey .journey-device-office .incoming-controls { padding-top: 8px; margin-bottom: 8px; gap: 7px; }
+  .city-journey .journey-device-office .actions { gap: 6px; }
+  .city-journey .journey-device-office .actions .btn { padding-inline: 8px; }
+  .city-journey .journey-device-office .action-feedback { margin-block: 8px; }
 }
