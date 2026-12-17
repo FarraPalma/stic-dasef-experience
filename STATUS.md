@@ -6,7 +6,7 @@
 - Bandejas conectadas con los indicadores, ajustes y reinicio explícito, jornada por técnico y un acceso contextual a oficina en WhatsApp. Mapas con filtros compartidos, rutas de la cuadrícula local, pausa independiente del plazo y respaldo SVG. Presentadores queda en su URL reservada.
 - Chromium 149.0.7827.55. Comprobadas las 15 escenas en ventana y pantalla completa, las siete variantes en 3.696 montajes, los cinco circuitos con cierre, las pestañas de operación y flota, las migraciones, los plazos exactos, la reserva concurrente y la pérdida de contexto WebGL con diez remontajes. Node 24.23.0, siete pruebas de flota y `npm run build` correctos. Vite mantiene el aviso por tamaño del módulo 3D diferido.
 - La [matriz del plan](PLAN_PRESENTACION_FINAL.md) recoge el alcance y las pruebas parciales. Quedan el ensayo en sala y proyector, el rendimiento con su GPU y la revisión exhaustiva de accesibilidad física.
-- Demo local en el puerto 4392 mediante el servicio temporal `stic-dasef-experience-demo.service`. El sitio de Netlify está conectado a `main`. El último despliegue consultado antes de publicar estaba omitido por el límite de créditos de la cuenta.
+- Demo local en el puerto 4392 mediante el servicio temporal `stic-dasef-experience-demo.service`. El sitio de Netlify está conectado a `main`. Netlify registró el intento de publicación del commit principal y lo omitió por el límite de créditos de la cuenta. La URL pública conservaba la versión anterior.
 
 
 ## Implementación de AUDIT_MASTER · 17 de diciembre de 2026
