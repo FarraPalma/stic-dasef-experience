@@ -478,7 +478,7 @@ html { scrollbar-gutter: stable; font-variant-numeric: tabular-nums; }
 :fullscreen { scrollbar-gutter: stable; }
 :focus-visible { outline: 3px solid #102638; outline-offset: 3px; box-shadow: 0 0 0 3px white; }
 .shell { width: var(--page-width); margin-inline: auto; }
-.app-operations .workspace:not(:has(> .live-panel)), .worker-workspace { padding-inline-end: max(0px, calc(100% - 1280px - 2 * var(--page-gutter) - max(0px, (100% - 1660px - 2 * var(--page-gutter)) / 2))); }
+.app-operations:not(.app-worker) .workspace:not(:has(> .live-panel)) { padding-inline-end: max(0px, calc(100% - 1280px - 2 * var(--page-gutter) - max(0px, (100% - 1660px - 2 * var(--page-gutter)) / 2))); }
 .app-operations .view-title h1 { font-size: 32px; line-height: 38px; }
 .topbar { background: var(--ink); color: white; position: relative; z-index: 15; }
 .header-layout { height: var(--bar-height); display: grid; grid-template-columns: 156px minmax(0, 1fr) 136px; align-items: center; gap: 16px; }
