@@ -1,5 +1,32 @@
 # Estado
 
+## Presentación final · 17 de diciembre de 2026
+
+- Cabecera común con ocho destinos, notas y pantalla completa en la barra inferior de presentación, retorno a la escena desde las herramientas y móviles verticales en escenas 6 y 13. El recorrido conserva sus siete secuencias y los cinco tipos de aviso. Inicio y presentación difieren la creación de la sesión operativa cuando el perfil está limpio.
+- Bandejas conectadas con los indicadores, ajustes y reinicio explícito, jornada por técnico y un acceso contextual a oficina en WhatsApp. Mapas con filtros compartidos, rutas de la cuadrícula local, pausa independiente del plazo y respaldo SVG. Presentadores queda en su URL reservada.
+- Chromium 149.0.7827.55. Comprobadas las 15 escenas en ventana y pantalla completa, las siete variantes en 3.696 montajes, los cinco circuitos con cierre, las pestañas de operación y flota, las migraciones, los plazos exactos, la reserva concurrente y la pérdida de contexto WebGL con diez remontajes. Node 24.23.0, siete pruebas de flota y `npm run build` correctos. Vite mantiene el aviso por tamaño del módulo 3D diferido.
+- La [matriz del plan](PLAN_PRESENTACION_FINAL.md) recoge el alcance y las pruebas parciales. Quedan el ensayo en sala y proyector, el rendimiento con su GPU y la revisión exhaustiva de accesibilidad física.
+- Demo local en el puerto 4392 mediante el servicio temporal `stic-dasef-experience-demo.service`. El sitio de Netlify está conectado a `main`. El último despliegue consultado antes de publicar estaba omitido por el límite de créditos de la cuenta.
+
+
+## Implementación de AUDIT_MASTER · 17 de diciembre de 2026
+
+- Referencia local conservada con capturas de 1366 × 768 y 1920 × 1080. Bloque de coherencia y foco comprobado en Chromium con siete guiones, guardia de un minuto, alerta inicial, relevo, enlace vencido, teclado y cliente propio sin trayecto. La escena 13 usa el siniestro normal y abre ese mismo expediente.
+- Bloque de composición comprobado con 120 variantes de presentación y 616 combinaciones de etapa, vista y resolución. Teléfonos de 246 × 460 y 356 × 680 px, comentario por etapa, hora compartida y controles de 44 px.
+- Bloque 3D comprobado en Chromium con WebGL y respaldo 2D. Furgonetas con geometría compartida, puentes alineados, variantes de fachada, faros nocturnos, trazado compartido con DASEF Live y encuadre del cierre. La medición por ráfagas WebGL a 1366 × 768 pasó de 78 a 62 llamadas máximas observadas. El módulo diferido de Three.js quedó en 593 kB antes de compresión y Vite conserva el aviso de tamaño.
+- Mejoras opcionales aplicadas. La portada identifica el expediente de oficina, la configuración de guardia requiere una sola apertura, el horario inválido recibe un aviso junto al campo y cada llamada muestra una única confirmación.
+- Verificación final con los cinco circuitos y cierre de parte, siete secuencias de WhatsApp, reserva normal y urgente entre pestañas, rechazo de imagen inválida, borrador, exportación, agenda y flota. Comprobados los límites de llegada de guardia, la reconformidad por fecha, hora y duración, 1024 × 768, móvil de 320 a 430 px, teclado, zoom, reproducción completa, saltos y conservación del estado operativo. Las siete pruebas de flota y `npm run build` pasaron.
+- Pendientes del entorno de reunión: renderizado con su GPU y proyector, medición de p95 y memoria en ese equipo, ensayo con un asistente ajeno al producto y comprobación con lector de pantalla y teclado virtual físicos. Revisión disponible en local.
+
+## Portada recuperada y recorrido independiente · 17 de diciembre de 2026
+
+- Portada y navegación recuperadas de `4f79f19`. La compilación de ese commit coincidió con los archivos JS y CSS servidos por Netlify. Las 15 escenas y los módulos de oficina, trabajador, WhatsApp, dirección y DASEF Live conservan sus rutas. `/recorrido` se abre desde inicio, navegación y la escena 9, con retorno a la misma escena.
+- El recorrido usa siete secuencias de ejemplo para cinco tipos de aviso. Cada salto recupera la instantánea del reductor correspondiente. La reproducción, la pausa y el reinicio operan sobre esas instantáneas y conservan expedientes, agenda y flota del navegador.
+- WhatsApp reutiliza los mensajes de cliente y trabajador y añade el canal de notificaciones a oficina. Los avisos de reserva, asignación, salida, llegada, inicio, fin y parte nacen de las transiciones registradas. En guardia, los avisos se dirigen al titular o al relevo autorizado ante un escalado. Dirección puede abrir el parte al cierre y recibe el resumen simulado en el horario configurado. Los expedientes existentes conservan sus mensajes y tiempos. Las notificaciones nuevas de oficina se generan desde las transiciones posteriores a esta actualización.
+- DASEF Live conserva los filtros, trayectos, selección de avisos y partes. La gestión desde el mapa prepara una cita o una asignación de oficina. Three.js sigue siendo el motor del mapa 3D, con modelos procedurales, fachadas encaladas y cubiertas de teja, sombras, iluminación nocturna, rutas con curvas y cámara por etapa. Se conserva el plano 2D de respaldo. Las transiciones de la interfaz usan CSS y respetan la preferencia de movimiento reducido.
+
+Verificación local en Chromium de los cinco circuitos de trabajo, reservas concurrentes, aprobación desde oficina, guardia autónoma y escalado, los tres canales de WhatsApp, reanudación del envío de guardia tras recarga, cierre y exportación de partes. Comprobadas las 15 escenas en ventana y pantalla completa, con y sin notas, y 616 combinaciones de etapa y perspectiva, a 1366×768 y 1920×1080, sin scroll, recortes ni solapamientos. Verificados el avance manual, la reproducción y pausa, el retorno a la escena 9, el reinicio independiente y 21 vistas móviles sin desplazamiento horizontal. Pruebas existentes de flota (7) y `npm run build` correctos. Vite mantiene el aviso por tamaño del módulo 3D, que se carga al abrir el mapa. Netlify queda en la versión publicada para la revisión local.
+
 ## Demo guiada de avisos 3D · 16 de diciembre de 2026
 
 La portada y DASEF Live adoptan la estructura de `Demo_guiada_app_de_avisos_3D.html`: panorámica de la flota, entrada del aviso, reloj y cierre en la ciudad, pantalla de cada rol y guía fija con pasos y reproducción. Las dos vías de aceptación se usan en normal y urgente. La guardia conserva la aceptación por turno, y bricolaje y cliente propio conservan la coordinación de cita desde oficina.

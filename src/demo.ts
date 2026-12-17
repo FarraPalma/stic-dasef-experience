@@ -1,11 +1,12 @@
+import { noticeKey } from './navigation'
 import {
-  dayMinutes, defaultGuard, guardReceipt, guardRoster, isPriority, minutes, notices, priorities, shift, slotText, time,
+  appointmentDays, dayMinutes, defaultGuard, guardReceipt, guardRoster, isPriority, minutes, notices, priorities, shift, slotText, time,
   urgentReceipt, workerName, type Day, type GuardSettings, type NoticeType, type Point, type Slot, type WorkerId,
 } from './scenarios'
-import { approach, canClaim, validReport, workerPosition, type WorkReport } from './field'
+import { approach, availability, canClaim, distance, validReport, workerPosition, type WorkReport } from './field'
 import { findPlan, findSlots, free, planValid, simTime, startOf, type Availability, type Plan } from './planning'
 
-type Message = { from: 'agent' | 'client' | 'worker' | 'manager'; text: string; to?: WorkerId; card?: { from: Point; km: number; eta: number; duration: number; at: number } }
+type Message = { from: 'agent' | 'client' | 'worker' | 'office' | 'manager'; text: string; at?: number; to?: WorkerId; card?: { from: Point; km: number; eta: number; duration: number; at: number } }
 type Event = { at: number; text: string }
 export const labels = {
   incoming: 'Disponible', negotiating: 'Coordinando por WhatsApp', routing: 'Requiere gestión prioritaria',
@@ -24,7 +25,8 @@ export type Demo = {
 }
 export type Workspace = { active: NoticeType; cases: Record<NoticeType, Demo>; guard: GuardSettings }
 export type Action =
-  | { type: 'accept' | 'reject' | 'call' | 'approve' | 'return' | 'retry' | 'reorganize' | 'simulateTimeout' }
+  | { type: 'accept'; worker?: WorkerId }
+  | { type: 'reject' | 'call' | 'approve' | 'return' | 'retry' | 'reorganize' | 'simulateTimeout' }
   | { type: 'duration'; delta: number }
   | { type: 'worker'; worker: Demo['worker'] }
   | { type: 'reply'; text: string }
@@ -43,8 +45,8 @@ export type WorkspaceAction =
   | { type: 'case'; notice: NoticeType; action: Action }
 
 const log = (state: Demo, at: number, text: string): Demo => ({ ...state, history: [...state.history, { at, text }] })
-const withMessage = (state: Demo, from: Message['from'], text: string, to?: WorkerId): Demo =>
-  ({ ...state, messages: [...state.messages, { from, text, to }] })
+const withMessage = (state: Demo, from: Message['from'], text: string, to?: WorkerId, at?: number): Demo =>
+  ({ ...state, messages: [...state.messages, { from, text, to, at }] })
 
 function notifyWorker(state: Demo, worker: WorkerId, workspace: Workspace, now: number): Demo {
   const metrics = approach(workspace, state, worker, now)
@@ -73,7 +75,7 @@ export const suggested = (state: Demo, workspace: Workspace, now: number) => isP
   : findSlots({ days: [0, 1], ...shift }, state, workspace).optimized
 
 export function deadline(state: Demo) {
-  return isPriority(state.type) ? state.receivedAt + priorities[state.type] * minutes : undefined
+  return isPriority(state.type) && state.receivedAt !== undefined ? state.receivedAt + priorities[state.type] * minutes : undefined
 }
 
 export function remainingText(ms: number) {
@@ -97,8 +99,12 @@ export const virtualClock = (clock: number) => time(Math.floor(clock) % dayMinut
 const normalize = (value: string) => value.toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '')
 function parseAvailability(text: string): Availability | undefined {
   const selected: Day[] = []
-  if (/\b(lunes|hoy|(?:el|dia) 14)\b/.test(text)) selected.push(0)
-  if (/\b(martes|(?:el|dia) 15)\b/.test(text) || /^(?:(?:puedo|podria|me va bien)\s+)?manana\b/.test(text) || /\bmanana por la (tarde|manana)\b/.test(text)) selected.push(1)
+  appointmentDays.forEach((day, index) => {
+    const named = new RegExp(`\\b(${day.name}|(?:el|dia) ${day.date})\\b`).test(text)
+    const relative = index === 0 ? /\bhoy\b/.test(text)
+      : /^(?:(?:puedo|podria|me va bien)\s+)?manana\b/.test(text) || /\bmanana por la (tarde|manana)\b/.test(text)
+    if (named || relative) selected.push(index as Day)
+  })
   const afternoon = /\btarde\b/.test(text)
   const morning = /\bpor la manana\b|\bantes del mediodia\b/.test(text)
   const clock = '(\\d{1,2})(?:[:.](\\d{2}))?(?!\\d|[:.]\\d)'
@@ -154,21 +160,21 @@ function priorityPlan(state: Demo, workspace: Workspace, now: number, reorganize
   return reorganize && plan && !plan.move ? log(updated, now, 'La mejor opción disponible mantiene la agenda actual.') : updated
 }
 
-function manager(state: Demo, now: number, message: string) {
-  return withMessage(log(state, now, message), 'manager', message)
+function escalateGuard(state: Demo, now: number, message: string) {
+  return withMessage(log(state, now, message), 'office', message, undefined, now)
 }
 
 function requestGuard(state: Demo, workspace: Workspace, now: number): Demo {
   const person = guardRoster(workspace.guard).find(id => !state.tried.includes(id))
   const by = deadline(state)!
   if (!person || now >= by) {
-    return manager({ ...state, phase: 'routing', guardWorker: undefined, responseBy: undefined }, now,
+    return escalateGuard({ ...state, phase: 'routing', guardWorker: undefined, responseBy: undefined }, now,
       `Escalado excepcional · ${notices.guard.id}: se requiere cobertura de guardia.`)
   }
   const responseBy = Math.min(now + workspace.guard.responseMinutes * minutes, by)
   const pending: Demo = { ...state, phase: 'awaitGuard', guardWorker: person, tried: [...state.tried, person], responseBy }
-  return withMessage(log(pending, now, `Aviso enviado exclusivamente a ${workerName(person)}${state.tried.length ? ' como relevo autorizado' : ', titular del turno'}.`),
-    'worker', `Guardia DASEF · ${notices.guard.id} · ${notices.guard.title} · ${notices.guard.address}. Acepta directamente desde la app.`, person)
+  return notifyWorker(withMessage(log(pending, now, `Aviso enviado exclusivamente a ${workerName(person)}${state.tried.length ? ' como relevo autorizado' : ', titular del turno'}.`),
+    'worker', `Guardia DASEF · ${notices.guard.id} · ${notices.guard.title} · ${notices.guard.address}. Acepta directamente desde la app.`, person, now), person, workspace, now)
 }
 
 function missGuard(state: Demo, workspace: Workspace, now: number, reason: string) {
@@ -176,7 +182,7 @@ function missGuard(state: Demo, workspace: Workspace, now: number, reason: strin
 }
 
 export function canConfigureGuard(state: Demo) {
-  return state.phase === 'finished' || state.phase === 'awaitGuard' && state.tried.length === 1
+  return state.phase === 'awaitGuard' && state.tried.length === 1 && !state.guardRiskAlerted
 }
 
 function guardAtRisk(state: Demo, workspace: Workspace, now: number) {
@@ -205,15 +211,15 @@ export function nextStep(state: Demo) {
   }
 }
 
-function confirm(state: Demo, slot: Slot, now: number): Demo {
+function confirm(state: Demo, slot: Slot, workspace: Workspace, now: number): Demo {
   const notice = notices[state.type]
   const priority = isPriority(state.type)
   const confirmed = log({ ...state, phase: 'confirmed', appointment: slot, assignedAt: now, reservedBy: undefined }, now,
     `${state.type === 'urgent' && state.reservedBy ? workerName(slot.worker) + ' aceptó' : 'Oficina aprobó'} ${priority ? 'la asignación prioritaria' : 'la cita'} para ${workerName(slot.worker)}.`)
-  const updated = withMessage(withMessage(confirmed, 'agent', priority
+  const updated = notifyWorker(withMessage(withMessage(confirmed, 'agent', priority
     ? `DASEF ha asignado su aviso a ${workerName(slot.worker)}. Llegada estimada: ${slotText(slot).split(', ')[0].toLowerCase()} a las ${time(slot.start)}. Le avisaremos cuando inicie el desplazamiento.`
     : `Cita confirmada para el ${slotText(slot).toLowerCase()}. Le atenderá ${workerName(slot.worker)}.`),
-  'worker', `${workerName(slot.worker)}, tienes ${priority ? 'una intervención prioritaria' : 'una intervención confirmada'} el ${slotText(slot).toLowerCase()} en ${notice.address}. Aviso ${notice.id}.`, slot.worker)
+  'worker', `${workerName(slot.worker)}, tienes ${priority ? 'una intervención prioritaria' : 'una intervención confirmada'} el ${slotText(slot).toLowerCase()} en ${notice.address}. Aviso ${notice.id}.`, slot.worker, now), slot.worker, workspace, now)
   const move = state.plan?.move
   if (!move) return updated
   const text = `Agenda reorganizada: ${move.id} pasa a las ${time(move.to.start)}.`
@@ -225,15 +231,15 @@ function reduceCase(state: Demo, action: Action, workspace: Workspace, now: numb
   switch (action.type) {
     case 'claim': {
       if (!canClaim(workspace, state, action.actor, now)) return state
-      const reserved = log({ ...state, worker: action.actor, reservedBy: action.actor, acceptedAt: now, assignedAt: now }, now,
-        workerName(action.actor) + ' reservó el aviso.')
+      const reserved = withMessage(log({ ...state, worker: action.actor, reservedBy: action.actor, acceptedAt: now, assignedAt: now }, now,
+        workerName(action.actor) + ' reservó el aviso.'), 'office', `${workerName(action.actor)} ha cogido el aviso ${notice.id} · ${notice.title}.`, undefined, now)
       if (state.type === 'urgent') {
         const plan = findPlan(reserved, workspace, now)
-        return plan ? confirm({ ...reserved, plan, offer: plan.slot }, plan.slot, now) : state
+        return plan ? confirm({ ...reserved, plan, offer: plan.slot }, plan.slot, workspace, now) : state
       }
-      return withMessage(withMessage({ ...reserved, phase: 'negotiating' }, 'agent',
+      return notifyWorker(withMessage(withMessage({ ...reserved, phase: 'negotiating' }, 'agent',
         `Hola, ${notice.customer}. DASEF está preparando su visita por «${notice.title}». ¿Qué día y franja le vienen bien?`),
-        'worker', `Has reservado ${notice.id}. La cita se concertará por WhatsApp y oficina aprobará la propuesta.`, action.actor)
+        'worker', `Has reservado ${notice.id}. La cita se concertará por WhatsApp y oficina aprobará la propuesta.`, action.actor, now), action.actor, workspace, now)
     }
     case 'close': {
       if (state.phase !== 'pendingClose' || state.appointment?.worker !== action.actor || !validReport(action.report)) return state
@@ -251,8 +257,9 @@ function reduceCase(state: Demo, action: Action, workspace: Workspace, now: numb
       ? log({ ...state, calls: state.calls + 1 }, now, 'Llamada simulada a ' + notice.phone) : state
     case 'reject': return state.phase === 'incoming' ? log({ ...state, phase: 'rejected', closedAt: now }, now, 'Oficina rechazó el aviso.') : state
     case 'accept': {
-      if (state.type === 'guard' || state.phase !== 'incoming') return state
-      const accepted = log({ ...state, acceptedAt: now }, now, 'Oficina aceptó el aviso.')
+      if (state.type === 'guard' || state.phase !== 'incoming' ||
+        action.worker && !availability(workspace, state, action.worker, now)) return state
+      const accepted = log({ ...state, worker: action.worker ?? state.worker, acceptedAt: now }, now, 'Oficina aceptó el aviso.')
       if (isPriority(state.type)) {
         const contacted = withMessage(accepted, 'agent', `Hola, ${notice.customer}. DASEF está gestionando su aviso urgente. Le informaremos cuando oficina asigne al trabajador y cuando éste inicie el desplazamiento.`)
         return priorityPlan(contacted, workspace, now)
@@ -278,8 +285,8 @@ function reduceCase(state: Demo, action: Action, workspace: Workspace, now: numb
     }
     case 'approve':
       if (state.type === 'guard' || state.phase !== 'review' || !state.offer) return state
-      if (isPriority(state.type)) return planValid(state, workspace, now) ? confirm(state, state.offer, now) : state
-      return free(state.offer, workspace, state.type) ? confirm(state, state.offer, now) : state
+      if (isPriority(state.type)) return planValid(state, workspace, now) ? confirm(state, state.offer, workspace, now) : state
+      return free(state.offer, workspace, state.type) ? confirm(state, state.offer, workspace, now) : state
     case 'retry':
       if (!['routing', 'review'].includes(state.phase)) return state
       if (state.type === 'urgent') return priorityPlan(state, workspace, now)
@@ -294,17 +301,23 @@ function reduceCase(state: Demo, action: Action, workspace: Workspace, now: numb
       if (!plan) return missGuard(state, workspace, now, 'No puede llegar dentro del plazo con la agenda actual.')
       const accepted = log({ ...state, phase: 'confirmed', acceptedAt: now, assignedAt: now, responseBy: undefined, plan, appointment: plan.slot, guardRiskAlerted: false },
         now, `${workerName(action.actor)} aceptó la guardia con autorización de su turno.`)
-      return withMessage(accepted, 'agent', `DASEF ha asignado su aviso de guardia a ${workerName(action.actor)}. Llegada estimada a las ${time(plan.slot.start)}. Le avisaremos al iniciar el desplazamiento.`)
+      return accepted
     }
     case 'advance': {
       const next = nextStep(state)
       if (!next || state.appointment?.worker !== action.actor) return state
       const updated = log({ ...state, phase: next.phase }, now, `${workerName(action.actor)} · ${labels[next.phase]}.`)
-      if (next.phase === 'travelling') return withMessage({ ...updated, departedAt: now, departurePoint: workerPosition(workspace, action.actor, now) }, 'agent', `${workerName(action.actor)} ya está en camino hacia ${notice.address}.`)
+      if (next.phase === 'travelling') {
+        const departed = { ...updated, departedAt: now, departurePoint: workerPosition(workspace, action.actor, now) }
+        const travel = distance(departed.departurePoint, notice.location) > 0
+        return state.type === 'guard' ? departed : withMessage(departed, 'agent', travel
+          ? `${workerName(action.actor)} ya está en camino hacia ${notice.address}.`
+          : `${workerName(action.actor)} ya está en la ubicación del aviso.`, undefined, now)
+      }
       if (next.phase === 'arrived') {
         const met = deadline(state) === undefined || now <= deadline(state)!
-        return withMessage(log({ ...updated, arrivedAt: now }, now, met ? 'Llegada dentro del plazo.' : 'Llegada fuera de plazo.'), 'agent',
-          `${workerName(action.actor)} ha registrado su llegada.`)
+        const arrived = log({ ...updated, arrivedAt: now }, now, met ? 'Llegada dentro del plazo.' : 'Llegada fuera de plazo.')
+        return state.type === 'guard' ? arrived : withMessage(arrived, 'agent', `${workerName(action.actor)} ha registrado su llegada.`, undefined, now)
       }
       if (next.phase === 'working') return { ...updated, guardWorkStartedAt: state.type === 'guard' ? now : undefined, workStartedAt: now }
       return next.phase === 'pendingClose' ? { ...updated, workEndedAt: now } : updated
@@ -312,10 +325,27 @@ function reduceCase(state: Demo, action: Action, workspace: Workspace, now: numb
   }
 }
 
+function notifyOffice(previous: Demo, next: Demo, now: number) {
+  if (next.type === 'guard' || previous.phase === next.phase || !next.appointment) return next
+  const notice = notices[next.type]
+  const worker = workerName(next.appointment.worker)
+  const updates: Partial<Record<Phase, string>> = {
+    confirmed: `Asignación confirmada a ${worker} · ${slotText(next.appointment)}.`,
+    travelling: next.departurePoint && distance(next.departurePoint, notice.location) === 0
+      ? `${worker} ya está en la ubicación del aviso.` : `${worker} ha iniciado el desplazamiento.`,
+    arrived: `${worker} ha llegado al destino.`,
+    working: `${worker} ha iniciado la intervención.`,
+    pendingClose: `${worker} ha finalizado el trabajo. Parte pendiente de cierre.`,
+    finished: `Parte disponible. ${worker} ha cerrado la intervención.`,
+  }
+  const text = updates[next.phase]
+  return text ? withMessage(next, 'office', `${notice.id} · ${text}`, undefined, now) : next
+}
+
 const updatedDeadlineText = (type: NoticeType) => type === 'guard'
   ? 'Plazo vencido sin llegada registrada.' : 'Alerta a oficina: plazo vencido sin llegada registrada.'
 
-function duringGuard(minute: number, settings: GuardSettings) {
+export function duringGuard(minute: number, settings: GuardSettings) {
   return settings.start > settings.end ? minute >= settings.start || minute < settings.end
     : minute >= settings.start && minute < settings.end
 }
@@ -339,7 +369,8 @@ function tick(state: Demo, workspace: Workspace, now: number) {
     if (duringGuard(clock.getHours() * 60 + clock.getMinutes(), workspace.guard)) {
       return { ...state, summaryDueAt: summaryDue(now, workspace.guard.summaryAt) }
     }
-    return manager({ ...state, summarySentAt: now }, now, summaryText(state))
+    const text = summaryText(state)
+    return withMessage(log({ ...state, summarySentAt: now }, now, text), 'manager', text, undefined, now)
   }
   const by = deadline(state)
   if (by === undefined || state.arrivedAt !== undefined || state.closedAt !== undefined) return state
@@ -351,12 +382,12 @@ function tick(state: Demo, workspace: Workspace, now: number) {
   if (updated.guardRiskAlerted || !guardAtRisk(updated, workspace, now)) return updated
   const atRisk = { ...updated, guardRiskAlerted: true }
   if (atRisk.phase === 'awaitGuard') return missGuard(atRisk, workspace, now, 'Riesgo de incumplir el plazo de llegada.')
-  return manager(atRisk, now, `Escalado excepcional · ${notices.guard.id}: riesgo de incumplir el plazo de llegada de ${workerName(atRisk.guardWorker!)}.`)
+  return escalateGuard(atRisk, now, `Escalado excepcional · ${notices.guard.id}: riesgo de incumplir el plazo de llegada de ${workerName(atRisk.guardWorker!)}.`)
 }
 
 export function reduceDemo(workspace: Workspace, action: WorkspaceAction, now: number): Workspace {
   if (action.type === 'reset') return initialWorkspace(now, workspace.guard)
-  if (action.type === 'select') return workspace.active === action.notice ? workspace : { ...workspace, active: action.notice }
+  if (action.type === 'select') return !noticeKey(action.notice) || workspace.active === action.notice ? workspace : { ...workspace, active: action.notice }
   if (action.type === 'summaryTime') {
     const minute = action.minute
     const inGuard = duringGuard(minute, workspace.guard)
@@ -383,11 +414,9 @@ export function reduceDemo(workspace: Workspace, action: WorkspaceAction, now: n
     const guard = tick(workspace.cases.guard, workspace, now)
     return urgent === workspace.cases.urgent && guard === workspace.cases.guard ? workspace : { ...workspace, cases: { ...workspace.cases, urgent, guard } }
   }
+  if (!noticeKey(action.notice)) return workspace
   const current = workspace.cases[action.notice]
   const synchronized = tick(current, workspace, now)
-  let updated = reduceCase(synchronized, action.action, workspace, now)
-  if (updated !== current && updated.messages.at(-1)?.from === 'worker' && !updated.messages.at(-1)?.card) {
-    updated = notifyWorker(updated, updated.messages.at(-1)!.to!, workspace, now)
-  }
+  const updated = notifyOffice(synchronized, reduceCase(synchronized, action.action, workspace, now), now)
   return updated === current ? workspace : { ...workspace, cases: { ...workspace.cases, [action.notice]: updated } }
 }

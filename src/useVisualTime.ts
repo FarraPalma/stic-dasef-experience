@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
 
 // Solo la representación espacial se detiene. El reloj operativo y sus plazos continúan.
-export function useVisualTime(revision: unknown, now: number) {
+export function useVisualTime(revision: unknown, now: number, paused = false) {
   const [reduced, setReduced] = useState(() => matchMedia('(prefers-reduced-motion: reduce)').matches)
   useEffect(() => {
     const preference = matchMedia('(prefers-reduced-motion: reduce)')
@@ -9,7 +9,8 @@ export function useVisualTime(revision: unknown, now: number) {
     preference.addEventListener('change', update)
     return () => preference.removeEventListener('change', update)
   }, [])
-  const snapshot = useRef({ revision, now, reduced })
-  if (snapshot.current.revision !== revision || snapshot.current.reduced !== reduced) snapshot.current = { revision, now, reduced }
-  return reduced ? snapshot.current.now : now
+  const frozen = reduced || paused
+  const snapshot = useRef({ revision, now, frozen })
+  if (!frozen || snapshot.current.revision !== revision || snapshot.current.frozen !== frozen) snapshot.current = { revision, now, frozen }
+  return frozen ? snapshot.current.now : now
 }

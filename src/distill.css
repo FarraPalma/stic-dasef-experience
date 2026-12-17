@@ -1,16 +1,4 @@
 .task-pane[hidden], .office-grid[hidden], .work-picker[hidden], .report-form fieldset[hidden] { display: none !important; }
-.app-operations { padding-left: 0; }
-.app-operations > .topbar { position: relative; inset: auto; width: 100%; }
-.app-operations .header-layout.shell { width: min(100% - 48px, 1280px); min-height: 68px; margin-inline: auto; padding: 0; flex-direction: row; align-items: center; justify-content: space-between; gap: 20px; }
-.app-operations .topnav { flex-direction: row; align-items: center; gap: 6px; }
-.app-operations .topnav a { min-height: 44px; padding: 10px 12px; }
-.app-operations .topnav a > svg { display: none; }
-.app-operations .header-demo { display: none; }
-.app-operations .shell { width: min(100% - 48px, 1280px); }
-.nav-more { position: relative; color: #c4d5d9; font-size: .85rem; }
-.nav-more > summary { cursor: pointer; min-height: 44px; padding: 12px; }
-.nav-more > div { position: absolute; right: 0; top: 100%; z-index: 20; min-width: 190px; background: #102638; border: 1px solid #426170; border-radius: 10px; padding: 8px; }
-.nav-more > div a { display: flex; }
 .section-nav { display: flex; flex-wrap: wrap; gap: 6px; margin: -8px 0 28px; border-bottom: 1px solid #dce5e2; padding-bottom: 12px; }
 .section-nav button { min-height: 44px; padding: 10px 18px; font-size: .9rem; font-weight: 600; border-radius: 8px; color: #51646a; }
 .section-nav button[aria-pressed=true] { color: #0a7169; background: #e4f2ee; }
@@ -101,13 +89,6 @@
   .task-dashboard.compact { margin-bottom: 24px; }
 }
 @media (max-width: 760px) {
-  .app-operations .shell, .app-operations .header-layout.shell { width: calc(100% - 24px); }
-  .app-operations .header-layout.shell { min-height: 60px; gap: 0; flex-wrap: wrap; }
-  .app-operations .topnav { display: none; width: 100%; }
-  .app-operations .topnav.open { display: grid; grid-template-columns: 1fr 1fr; }
-  .app-operations .menu-toggle { display: inline-flex !important; }
-  .nav-more { grid-column: 1 / -1; }
-  .nav-more > div { position: static; border: 0; display: grid; grid-template-columns: 1fr 1fr; }
   .section-nav { gap: 2px; margin-bottom: 20px; }
   .section-nav button { padding-inline: 12px; font-size: .82rem; }
   .task-indicators { grid-template-columns: 1fr 1fr; margin-bottom: 24px; }
@@ -164,4 +145,50 @@
     padding-bottom: 4px; margin-bottom: 8px; border: 0;
   }
   .app-operations .whatsapp-workspace .view-title h1 { font-size: 1.55rem; margin-top: 0; }
+}
+
+.section-nav { background: white; margin-top: 0; padding: 4px; border-radius: 10px; }
+.section-nav button { border-radius: 0; border-bottom: 3px solid transparent; }
+.section-nav button[aria-pressed=true] { border-bottom-color: #0d8078; background: transparent; }
+.task-filter-status { align-items: center; margin-bottom: 12px; }
+.overview-guard { font-variant-numeric: tabular-nums; }
+.agenda-entry.slot { display: grid; grid-template-columns: 112px minmax(0, 1fr) 88px; align-items: center; gap: 8px; }
+.agenda-entry button { min-height: 44px; }
+.worker-start { display: grid; grid-template-columns: minmax(0, 58fr) minmax(0, 42fr); gap: 24px; align-items: start; }
+.worker-start-aside { display: grid; gap: 12px; }
+.worker-start-aside > * { margin: 0; }
+.worker-start-aside .btn { margin-top: 12px; }
+.jobs-heading { grid-column: 1 / -1; }
+.whatsapp-workspace .message-grid { grid-template-columns: minmax(0, 62fr) minmax(0, 38fr); gap: 24px; max-width: 1140px; }
+.whatsapp-workspace .view-title { padding-block: 0 12px; margin-bottom: 12px; }
+.whatsapp-workspace .notice-picker { margin: 0; }
+.whatsapp-workspace .chat-log:has(.chat-empty) { height: auto; min-height: 0; }
+.whatsapp-workspace .chat-empty { min-height: 0; padding-block: 12px; }
+.whatsapp-workspace .chat-next { padding: 12px 16px; }
+.whatsapp-workspace .segmented button { min-height: 44px; }
+.whatsapp-workspace .chat-summary summary { cursor: pointer; min-height: 44px; padding-block: 10px; font-size: 16px; font-weight: 650; }
+@media (min-width: 980px) {
+  .app-worker .worker-workspace { padding-bottom: 36px; }
+  .worker-tabs { position: static; justify-content: start; margin: 0 0 24px; border: 0; border-bottom: 1px solid #dce5e2; padding: 4px; border-radius: 10px; }
+  .worker-tabs button { flex-direction: row; width: auto; padding: 0 14px; min-height: 44px; font-size: 14px; border-bottom: 3px solid transparent; border-radius: 0; }
+  .worker-tabs button[aria-pressed=true] { background: none; border-color: #0d8078; }
+  .worker-workspace { display: flex; flex-direction: column; }
+  .worker-workspace > .view-title { order: -2; }
+  .worker-tabs { order: -1; }
+}
+@media (max-width: 979px) {
+  .app-worker .worker-workspace { padding-bottom: calc(72px + env(safe-area-inset-bottom)); }
+  .worker-start, .whatsapp-workspace .message-grid { grid-template-columns: minmax(0, 1fr); gap: 12px; }
+  .worker-start-aside { gap: 8px; }
+  .agenda-entry.slot { grid-template-columns: 1fr auto; }
+  .agenda-entry.slot > span:nth-child(2) { grid-row: 2; grid-column: 1 / -1; }
+}
+
+.whatsapp-workspace :is(.view-title, .notice-picker, .chat, .chat-controls, .chat-head > div) { min-width: 0; }
+.whatsapp-workspace .notice-picker select { flex: 1 1 0; }
+@media (max-width: 760px) {
+  .app-operations .whatsapp-workspace .view-title { display: grid; grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .whatsapp-workspace .chat-head { flex-wrap: wrap; }
+  .whatsapp-workspace .segmented button { min-width: 44px; }
+  .whatsapp-workspace .notice-picker { width: 100%; }
 }

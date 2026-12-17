@@ -59,10 +59,12 @@ export const directHistory = [
 ]
 
 export const days = [
-  { label: 'Lunes 14 de diciembre', short: 'Lun 14' },
-  { label: 'Martes 15 de diciembre', short: 'Mar 15' },
-  { label: 'Miércoles 16 de diciembre', short: 'Mié 16' },
+  { name: 'lunes', date: 14, label: 'Lunes 14 de diciembre', short: 'Lun 14' },
+  { name: 'martes', date: 15, label: 'Martes 15 de diciembre', short: 'Mar 15' },
+  { name: 'miércoles', date: 16, label: 'Miércoles 16 de diciembre', short: 'Mié 16' },
 ] as const
+
+export const simulatedWeek = `Semana simulada · ${days[0].date}–${days[2].date} dic 2026`
 
 export type Day = 0 | 1 | 2
 export const appointmentDays = days.slice(0, 2)

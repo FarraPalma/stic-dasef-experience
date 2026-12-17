@@ -1,295 +1,334 @@
-import { Coordination } from './coordination'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
-import { ArrowRight, CalendarDays, ClipboardList, LayoutDashboard, MessageCircle, Smartphone, Truck } from 'lucide-react'
-import { guidedDemo, type GuidedStep } from './guided-demo'
+import { Suspense, memo, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { ArrowLeft, ArrowRight, BatteryFull, BellRing, Camera, Check, ChevronLeft, ChevronRight, ClipboardList, LayoutDashboard, MapPin, Moon, Pause, Play, RotateCcw, Signal, Smartphone, Sun } from 'lucide-react'
+import type { CityFrame, CityLine } from './cinematic-city'
+import { CityMap, cityMessage, cityHeight, cityWidth, cityRoute, connection, project, streetRoute } from './city-map'
+import { deadline, remainingText, virtualClock } from './demo'
+import { activeAssignee, availability, distance, workerPosition, workerStatus } from './field'
+import { guidedDemo, groups, type GuidedStep } from './guided-demo'
+import { CinematicCity } from './live'
 import { simTime } from './planning'
-import { DirectionHistory, GuardSummary, LiveMap } from './live'
-import { Agenda, GuardConfig, ClaimDetails, Conversation, Deadline, OfficeActions, Progress, RouteComparison, WorkerJob } from './views'
-import { Report } from './reports'
-import { Timings, dateTime } from './timing'
-import { canClaim, canSeeJob } from './field'
-import { labels, remainingText, virtualClock, type Demo } from './demo'
-import { directHistory, notices, slotText, workerName, workers, type WorkerId } from './scenarios'
-import { caseAction, dispatch, useClock, useDemo } from './store'
-import { FleetPanel } from './fleet'
-import { TaskDashboard } from './tasks'
+import { isPriority, noticeTypes, notices, priorities, time, workerName, workers, type NoticeType, type Point } from './scenarios'
+import { noticeKey, slideOrigin } from './navigation'
+import { useDemo } from './store'
+import { serviceOutcome } from './timing'
+import { Appointment, MessageList, Status, TypeTag, type Recipient } from './views'
 import './map-experience.css'
 
-const roles = [
-  { id: 'office', label: 'Oficina', Icon: LayoutDashboard },
-  { id: 'chat', label: 'WhatsApp', Icon: MessageCircle },
-  { id: 'field', label: 'Trabajador', Icon: Smartphone },
-  { id: 'report', label: 'Parte', Icon: ClipboardList },
+const office: Point = [3, 5]
+const perspectives = [
+  { id: 'client', label: 'Cliente' },
+  { id: 'worker', label: 'Trabajador' },
+  { id: 'office', label: 'Oficina' },
 ] as const
-const operations = [
-  { id: 'tasks', label: 'Pendientes', Icon: LayoutDashboard },
-  { id: 'agenda', label: 'Agenda', Icon: CalendarDays },
-  { id: 'fleet', label: 'Flota', Icon: Truck },
-  { id: 'history', label: 'Histórico y estadísticas', Icon: ClipboardList },
-  { id: 'guard', label: 'Guardias y ajustes', Icon: CalendarDays },
-] as const
-type Operation = typeof operations[number]['id']
 
-type Role = typeof roles[number]['id']
-function recommendedView(state: Demo): Role {
-  switch (state.phase) {
-    case 'negotiating': return 'chat'
-    case 'awaitGuard':
-    case 'confirmed':
-    case 'travelling':
-    case 'arrived':
-    case 'working':
-    case 'pendingClose': return 'field'
-    case 'finished': return 'report'
-    default: return 'office'
-  }
-}
-
-function Milestones({ state, now }: { state: Demo; now: number }) {
-  const events = [
-    ['Recibido', state.receivedAt],
-    ['Aceptado', state.acceptedAt],
-    ['Asignado', state.assignedAt],
-    ['En camino', state.departedAt],
-    ['Llegada', state.arrivedAt],
-    ['Trabajo iniciado', state.workStartedAt],
-    ['Trabajo finalizado', state.workEndedAt],
-    ['Parte cerrado', state.closedAt],
-  ] as const
-  const phases = [
-    ['Recepción y aceptación', state.receivedAt, state.acceptedAt],
-    ['Coordinación y asignación', state.acceptedAt, state.assignedAt],
-    ['Desplazamiento', state.departedAt, state.arrivedAt],
-    ['Intervención', state.workStartedAt, state.workEndedAt],
-    ['Cierre del parte', state.workEndedAt, state.closedAt],
-  ] as const
-  const total = (state.closedAt ?? now) - state.receivedAt
-  return <section className="journey-milestones" aria-label="Hitos del aviso">
-    <ul className="guided-times">{phases.map(([label, from, to]) => <li key={label} data-recorded={to !== undefined}>
-      <span>{label}</span><strong>{from !== undefined && to !== undefined ? remainingText(to - from) : '—'}</strong>
-    </li>)}</ul>
-    <div className="guided-track" aria-hidden="true">{phases.map(([label, from, to]) =>
-      from !== undefined && to !== undefined && to > from && <span key={label} style={{ width: Math.min(100, (to - from) / Math.max(1, total) * 100) + '%' }} />)}</div>
-    <details className="guided-events"><summary>Ver los ocho hitos</summary>
-      <ol>{events.map(([label, at]) => <li key={label} data-recorded={at !== undefined}>
-        <strong>{label}</strong><span>{at === undefined ? 'Pendiente' : remainingText(at - state.receivedAt)}</span>
-        {at !== undefined && <time className="sr-only" dateTime={new Date(at).toISOString()}>{dateTime(at)}</time>}
-      </li>)}</ol>
-    </details>
-  </section>
-}
-
-function GuidedDevice({ step, state, opening, advance, operate }: {
-  step: GuidedStep; state: Demo; opening: boolean; advance: () => void; operate: () => void
+function JourneyClock({ step, previous, type, opening }: {
+  step: GuidedStep; previous?: GuidedStep; type: NoticeType; opening: boolean
 }) {
-  const role = roles.find(item => item.id === step.role)!
-  const notice = notices[state.type]
-  const slot = state.appointment ?? state.offer
-  const worker = state.appointment?.worker ?? state.reservedBy ?? state.guardWorker
-  const phone = step.role === 'chat' || step.role === 'field'
-  const messages = state.messages.filter(item => item.from === 'agent' || item.from === 'client')
-  return <>
-    <div className="guided-who"><span><role.Icon size={22} /></span><div><strong>{role.label}</strong><small>{opening ? 'Panorámica de la flota' : 'Reproducción guiada'}</small></div></div>
-    <p className="guided-explanation">{step.detail}</p>
-    <div className={'device-frame ' + (phone ? 'device-phone' : 'device-desktop')}>
-      <div className="device-bar" aria-hidden="true"><i /><i /><i /></div>
-      <div className={'journey-device guided-device guided-device-' + role.id}>
-        <div className="guided-device-header">{step.role === 'chat' ? notice.customer : step.role === 'field' ? worker ? workerName(worker) : 'Equipo de campo' : 'Centro de control · DASEF'}</div>
-        <div className="guided-device-content">
-          {opening ? <><h2>Sin alertas nuevas</h2><p>El panel avisa en cuanto entra una.</p></> : <>
-            <div className="guided-ticket"><span>{notice.id}</span><strong>{labels[state.phase]}</strong><h2>{notice.title}</h2><p>{notice.address}</p></div>
-            {slot && step.role !== 'chat' && <p className="guided-slot">{slotText(slot)}{worker ? ' · ' + workerName(worker) : ''}</p>}
-            {step.role === 'chat' && <div className="guided-messages">{messages.slice(-3).map((item, index) =>
-              <p key={index} data-client={item.from === 'client'}>{item.text}</p>)}</div>}
-            {state.phase === 'pendingClose' && <ul className="guided-checklist"><li>Trabajo realizado y resultado</li><li>Material y evidencia</li><li>Firma o justificación</li></ul>}
-            {state.report && <Report state={state} />}
-          </>}
-          {step.action && <button className="btn guided-primary" onClick={advance}>{step.action}</button>}
-        </div>
-      </div>
-    </div>
-    {!opening && <button className="guided-operate" onClick={operate}>Operar este aviso <ArrowRight size={16} /></button>}
-  </>
+  const state = step.workspace.cases[type]
+  const [displayTime, setDisplayTime] = useState(step.now)
+  useEffect(() => {
+    const preference = matchMedia('(prefers-reduced-motion: reduce)')
+    if (!previous || preference.matches || previous.now === step.now) {
+      setDisplayTime(step.now)
+      return
+    }
+    const start = performance.now()
+    const from = previous.now
+    let frame = requestAnimationFrame(function tick(at) {
+      const progress = preference.matches ? 1 : Math.max(0, Math.min(1, (at - start) / 650))
+      setDisplayTime(from + (step.now - from) * progress)
+      if (progress < 1) frame = requestAnimationFrame(tick)
+    })
+    return () => cancelAnimationFrame(frame)
+  }, [step.now, previous])
+  const actual = virtualClock(simTime(state, step.now))
+  const limit = deadline(state)
+  return <div className="journey-map-caption">
+    <span>{type === 'guard' ? <Moon size={16} /> : <Sun size={16} />}<time>{actual}</time><small>{type === 'guard' ? 'Turno nocturno' : 'Hora simulada'}</small></span>
+    {!opening && isPriority(type) && limit !== undefined && <span className="journey-count" key={state.phase}>
+      <small>Llegada desde recepción · {priorities[type] / 60} h</small>
+      <strong>{state.arrivedAt === undefined ? remainingText(limit - displayTime) : serviceOutcome(state)}</strong>
+    </span>}
+    {!opening && <span className="journey-map-address"><MapPin size={16} /> {notices[type].area}</span>}
+  </div>
 }
 
-function CaseExperience({ state, intake }: { state: Demo; intake: 'office' | 'field' }) {
-  const workspace = useDemo()
-  const now = useClock()
-  const [manualRole, setManualRole] = useState<Role>()
-  const assignedRole = state.phase === 'incoming' && ['normal', 'urgent'].includes(state.type) ? intake : recommendedView(state)
-  const role = manualRole ?? assignedRole
-  const [selectedWorker, setSelectedWorker] = useState<WorkerId>(workers[0].id)
-  const owner = state.appointment?.worker ?? state.reservedBy ?? (state.phase === 'awaitGuard' ? state.guardWorker : undefined)
-  const worker = owner ?? selectedWorker
-  const canTake = canClaim(workspace, state, worker, now)
-  const notice = notices[state.type]
-  const next = roles.find(item => item.id === assignedRole)!
-  const ActiveIcon = roles.find(item => item.id === role)!.Icon
-  function openRole(nextRole: Role) {
-    setManualRole(nextRole)
+const GuidedMap = memo(function GuidedMap({ step, previous, type, opening, paused }: {
+  step: GuidedStep; previous?: GuidedStep; type: NoticeType; opening: boolean; paused: boolean
+}) {
+  const { workspace, now } = step
+  const state = workspace.cases[type]
+  const notice = notices[type]
+  const prior = previous?.workspace.cases[type]
+  const owner = opening ? undefined : activeAssignee(state)
+  const night = type === 'guard'
+  const frame: CityFrame = {
+    shot: step.shot, night, featured: owner, snapshot: true, paused,
+    focus: opening ? undefined : step.shot === 'close' ? office : notice.location,
+    markers: [
+      { id: 'office', point: office, color: '#102638', label: state?.type === 'guard' && state.report ? 'Dirección' : 'Oficina' },
+      ...workers.map(worker => {
+        const available = workerStatus(workspace, worker.id, now) === 'available' && owner !== worker.id
+        return { id: worker.id, point: workerPosition(workspace, worker.id, now), color: available ? '#0d8078' : '#9d611c',
+          label: worker.name + (owner === worker.id ?
+            state.appointment ? ' · Asignado' : state.reservedBy ? ' · Reservado' : ' · De guardia' : available ? ' · Libre' : ' · Ocupado') }
+      }),
+      ...opening ? [] : [{ id: type, point: notice.location, color: state.report ? '#0d8078' : '#b53c47', label: notice.id + (state.report ? ' · Finalizado' : ''), selected: true }],
+    ],
+    lines: [],
+  }
+  if (!opening && state.departurePoint && owner) {
+    const points = cityRoute(state.departurePoint, notice.location)
+    if (points.length > 1) {
+      frame.lines.push({ id: 'active-route', points, color: '#a7ebd8' })
+      if (step.shot === 'route') frame.drive = { id: owner, points }
+    }
+  } else if (step.shot === 'assignment') {
+    frame.lines = workers.filter(worker => owner ? worker.id === owner : availability(workspace, state, worker.id, now))
+      .map(worker => ({ id: worker.id, points: [workerPosition(workspace, worker.id, now), notice.location], color: '#0d8078', arc: true }))
+      .filter(line => distance(line.points[0], line.points[1]) > 0)
+  }
+  if (!opening && previous) {
+    const updates = state.messages.slice(prior?.messages.length ?? 0)
+    const recipient = step.role === 'client' ? 'agent' : step.role === 'alerts' ? 'office' : step.role === 'worker' ? 'worker' : undefined
+    const message = updates.filter(item => item.from === recipient).at(-1) ?? updates.at(-1)
+    const actor = message?.to ?? owner
+    frame.message = cityMessage(state, message, actor ? workerPosition(workspace, actor, now) : notice.location, state.messages.length)
   }
 
-  return <>
-    <div className="guided-who"><span><ActiveIcon size={22} /></span><div><strong>{roles.find(item => item.id === role)?.label}</strong><small>{labels[state.phase]}</small></div></div>
-    <div className="journey-roles" role="group" aria-label="Vista del aviso">{roles.map(({ id, label, Icon }) =>
-      <button key={id} type="button" aria-pressed={id === role} onClick={() => openRole(id)}><Icon size={16} aria-hidden="true" />{label}</button>)}</div>
-    {manualRole && role !== next.id && <button className="text-link journey-next" onClick={() => setManualRole(undefined)}>Continuar en {next.label} <ArrowRight size={16} /></button>}
-    <div className={'device-frame ' + (role === 'field' || role === 'chat' ? 'device-phone' : 'device-desktop')}>
-      <div className="device-bar" aria-hidden="true"><i /><i /><i /></div>
-      <div className={'journey-device journey-device-' + role}>
-      {role === 'office' && <>
-        <div className="guided-ticket"><span>{notice.id}</span><strong>{labels[state.phase]}</strong><h2>{notice.title}</h2></div>
-        <Deadline state={state} workspace={workspace} now={now} />
-        <OfficeActions key={state.phase} state={state} workspace={workspace} now={now} openRole={openRole} />
-        <p role="status" className="action-feedback">{state.history.at(-1)?.text}</p>
-        <details className="secondary-details"><summary>Expediente e historial</summary><p>{notice.description}</p><ClaimDetails type={state.type} /><Progress state={state} />{state.type === 'direct' && <ul>{directHistory.map(item => <li key={item}>{item}</li>)}</ul>}{state.type === 'diy' && <RouteComparison state={state} workspace={workspace} />}</details>
-      </>}
-      {role === 'chat' && <Conversation state={state} />}
-      {role === 'field' && <>
-        {owner ? <p className="journey-worker">{workerName(owner)}</p> : <label>Técnico<select value={selectedWorker} onChange={event => setSelectedWorker(event.target.value as WorkerId)}>
-          {workers.map(person => <option key={person.id} value={person.id}>{person.name}</option>)}
-        </select></label>}
-        {canSeeJob(state, worker) ? <WorkerJob state={state} worker={worker} workspace={workspace} now={now} openChat={() => openRole('chat')} /> : canTake ?
-          <button className="btn btn-primary" onClick={() => caseAction(state.type, {type: 'claim', actor: worker})}>Coger aviso {notice.id}</button> :
-          <p>Este aviso todavía no está disponible para {workerName(worker)}.</p>}
-      </>}
-      {role === 'report' && <>
-        {state.report ? <Report state={state} /> : <p>El parte se publica al cerrar la intervención desde la vista del trabajador.</p>}
-        <Timings state={state} />
-        {state.type === 'guard' && state.report && <p>{state.summarySentAt ? 'Resumen de WhatsApp enviado · ' + dateTime(state.summarySentAt) : 'Resumen de WhatsApp programado · ' + dateTime(state.summaryDueAt)}</p>}
-      </>}
+  const route = (line: CityLine) => line.arc ? connection(line.points[0], line.points[1]) : streetRoute(line.points)
+  const fallback = <svg viewBox={`0 0 ${cityWidth} ${cityHeight}`} preserveAspectRatio="xMidYMid meet" role="img" aria-label="Plano de la ciudad y posiciones simuladas">
+    <CityMap />
+    {night && <rect x={-cityWidth} y={-cityHeight} width={cityWidth * 3} height={cityHeight * 3} fill="#102638" opacity=".53" />}
+    {frame.lines.map(line => <g key={line.id}>
+      {!line.arc && <path d={route(line)} stroke="#102638" strokeWidth="7" strokeLinejoin="round" fill="none" />}
+      <path d={route(line)} stroke={line.color} strokeWidth={line.arc ? 2 : 4} strokeDasharray={line.arc ? '5 5' : undefined} strokeLinejoin="round" fill="none" />
+    </g>)}
+    {frame.markers.map(marker => {
+      const [x, y] = project(marker.point)
+      const beside = !marker.selected && (step.shot === 'site' || step.shot === 'close') &&
+        distance(marker.point, notice.location) === 0
+      const close = !marker.selected && frame.markers.some(item => {
+        const [otherX, otherY] = project(item.point)
+        return item.selected && Math.hypot(otherX - x, otherY - y) < 50
+      })
+      const labelY = close ? 26 : -15
+      return <g key={marker.id} transform={`translate(${x} ${y})`}>
+        {beside && <path d="M0 0H19" stroke="#102638" />}
+        <circle cx={beside ? 19 : 0} r={marker.selected ? 8 : 6} fill={marker.color} stroke="white" strokeWidth="2" />
+        <path d={`M${beside ? 19 : 0} 0V${labelY}`} stroke="#102638" />
+        <text x={beside ? 19 : 0} y={labelY} textAnchor="middle" paintOrder="stroke" stroke="#102638" strokeWidth="5" strokeLinejoin="round" fill="white" fontSize="11" fontWeight="700">{marker.label}</text>
+      </g>
+    })}
+  </svg>
+
+  return <section id="mapa-recorrido" className="journey-map" aria-label="Mapa del recorrido" tabIndex={-1}>
+    <div className="journey-map-viewport" data-night={night}>
+      <Suspense fallback={<div className="cinematic-loading">{fallback}</div>}><CinematicCity frame={frame} fallback={fallback} /></Suspense>
     </div>
+    <JourneyClock step={step} previous={previous} type={type} opening={opening} />
+    <p className="sr-only">{frame.markers.map(marker => marker.label).join('. ')}</p>
+    {!opening && state.departurePoint && step.shot === 'route' && !frame.drive && <p className="journey-route-status">Trayecto no disponible</p>}
+  </section>
+})
+
+function JourneyDevice({ step, type, opening, perspective, advance, openWorker, animate }: {
+  step: GuidedStep; type: NoticeType; opening: boolean; perspective?: Recipient | 'field'; advance: () => void; openWorker: () => void; animate: boolean
+}) {
+  const state = step.workspace.cases[type]
+  const notice = notices[type]
+  const owner = opening ? undefined : activeAssignee(state)
+  const slot = state.appointment ?? state.offer
+  const suggested = step.role === 'client' || step.role === 'worker' ? step.role : step.role === 'alerts' ? 'office' : undefined
+  const recipient = perspective === 'field' ? undefined : perspective ?? suggested
+  const report = !perspective && step.role === 'report' ? state.report : undefined
+  const field = perspective === 'field' || (!perspective && step.role === 'field')
+  const phone = Boolean(recipient && recipient !== 'office') || field
+  const label = recipient ? 'WhatsApp · ' + perspectives.find(item => item.id === recipient)?.label :
+    report && type === 'guard' ? 'Dirección · Parte digital' : report ? 'Oficina · Parte digital' : field ? 'App del trabajador' : 'Centro de operaciones'
+  const needsField = state.phase === 'awaitGuard' || state.phase === 'travelling' || state.phase === 'arrived'
+  const workerCard = recipient === 'worker' && !opening && owner !== undefined &&
+    state.messages.some(message => message.from === 'worker' && message.to === owner)
+  const action = perspective && perspective !== 'field' ? workerCard ? 'Abrir intervención' : undefined :
+    needsField && !field && step.action ? 'Ver al trabajador' :
+    perspective === 'field' && !needsField ? undefined : step.action
+  const openApp = (needsField && !field) || Boolean(perspective === 'worker' && workerCard)
+  return <div className={'journey-device-frame ' + (phone ? 'journey-phone' : 'journey-desktop')}>
+    {!phone && <div className="journey-device-bar" aria-hidden="true"><i /><i /><i /></div>}
+    <div className={'journey-device-screen' + (recipient ? ' journey-chat' : '')}>
+      {phone && <div className="journey-phone-status"><time>{virtualClock(simTime(state, step.now))}</time>
+        <span aria-hidden="true"><Signal size={14} /><BatteryFull size={17} /></span></div>}
+      <header key={recipient ?? (field ? 'field' : 'office')} className={recipient ? 'chat-head' : 'journey-screen-head'}>
+        {recipient ? <span className="avatar chat-avatar">{recipient === 'client' ? notice.customer.split(' ').map(word => word[0]).slice(0, 2).join('') : 'DA'}</span> :
+          field ? <Smartphone size={17} /> : report ? <ClipboardList size={17} /> : <LayoutDashboard size={17} />}
+        <div><strong>{label}</strong>{recipient === 'client' && <small>{notice.customer}</small>}{(field || recipient === 'worker') && owner && <small>{workerName(owner)}</small>}</div>
+      </header>
+      <div className="journey-device-body" tabIndex={recipient && !opening ? 0 : undefined}>
+      {recipient === 'worker' && !opening && state.phase === 'awaitGuard' && state.responseBy !== undefined &&
+        <p className="journey-response journey-count">Plazo de respuesta <strong>{remainingText(state.responseBy - step.now)}</strong></p>}
+      {recipient && !opening ? <MessageList state={state} workspace={step.workspace} recipient={recipient} now={step.now} compact animate={animate} /> :
+        <div className="journey-screen-content">
+          {opening ? <><BellRing size={23} /><h3>Esperando avisos</h3></> : <>
+            <div className="journey-status-line"><TypeTag type={type} /><Status state={state} /></div>
+            <div><small>{notice.id}</small><h3>{notice.title}</h3><p>{notice.customer} · {notice.address}</p></div>
+            {!report && state.phase !== 'pendingClose' && slot && <Appointment slot={slot} arrival={isPriority(type)} />}
+            {!report && !slot && type === 'guard' && state.responseBy !== undefined && <p className="journey-count">Responder en <strong>{remainingText(state.responseBy - step.now)}</strong></p>}
+            {state.phase === 'pendingClose' && <ul className="journey-report-fields"><li><Check size={15} /> Informe, resultado y material</li><li><Camera size={15} /> Foto de la intervención</li><li><Check size={15} /> Firma o justificación</li></ul>}
+            {report && <div className="journey-report-preview"><figure><img src={report.photos[0].data} alt="" /><figcaption>Ilustración de ejemplo</figcaption></figure><div>
+              <strong>{report.result} · {report.materials}</strong><p>{report.notes}</p><small>{report.justification}</small>
+            </div></div>}
+            {report && <dl className="journey-report-times">
+              <div><dt>Desplazamiento</dt><dd>{remainingText(state.arrivedAt! - state.departedAt!)}</dd></div>
+              <div><dt>Trabajo real</dt><dd>{remainingText(state.workEndedAt! - state.workStartedAt!)}</dd></div>
+              <div><dt>Cierre</dt><dd>{remainingText(state.closedAt! - state.workEndedAt!)}</dd></div>
+            </dl>}
+            {report && type === 'guard' && <p>Resumen por WhatsApp programado a las {time(step.workspace.guard.summaryAt)}.</p>}
+          </>}
+        </div>}
+      </div>
+      {(action || phone) && <div className="journey-screen-action">
+        {action && <button className="btn btn-primary" onClick={openApp ? openWorker : advance}>{action} <ArrowRight size={16} /></button>}
+      </div>}
+      {phone && <div className="journey-phone-home" aria-hidden="true" />}
     </div>
-    <p className="sr-only" role="status">{notice.id} · {labels[state.phase]}</p>
-  </>
+  </div>
 }
 
-function MapClock({ state, replay, welcome }: { state: Demo; replay?: GuidedStep; welcome: boolean }) {
-  const clock = useClock()
-  const now = replay?.now ?? clock
-  return <>
-    <div className="guided-clock"><strong>{virtualClock(simTime(state, welcome ? state.receivedAt : state.closedAt ?? now))}</strong>
-      <small>{welcome ? 'Esperando avisos' : remainingText((state.closedAt ?? now) - state.receivedAt) + ' desde recepción'}</small></div>
-    {!welcome && state.phase === 'finished' && <div className="guided-result">
-      <strong>De alerta a informe en <em>{remainingText(state.closedAt! - state.receivedAt)}</em></strong>
-      <span>{state.calls} {state.calls === 1 ? 'llamada' : 'llamadas'} · Parte disponible en oficina</span>
-    </div>}
-  </>
-}
-
-export function MapExperience() {
-  const workspace = useDemo()
+export function GuidedJourney() {
+  const [type, setType] = useState<NoticeType>(() => noticeKey(new URLSearchParams(location.search).get('aviso')) ?? 'normal')
   const [intake, setIntake] = useState<'office' | 'field'>('office')
-  const [preview, setPreview] = useState<number>()
-  const [welcome, setWelcome] = useState(() => !new URLSearchParams(location.search).has('aviso'))
-  const [start] = useState(Date.now)
+  const [current, setCurrent] = useState(0)
   const [playing, setPlaying] = useState(false)
-  const [operation, setOperation] = useState<Operation>()
-  const [requestedNotice, setRequestedNotice] = useState<{ type: Demo['type'] }>()
-  const operationsPanel = useRef<HTMLElement>(null)
-  const reset = useRef<HTMLDialogElement>(null)
-  const [noticeType, setNoticeType] = useState<Demo['type']>(() => {
-    const query = new URLSearchParams(location.search).get('aviso')
-    return query && Object.hasOwn(workspace.cases, query) ? query as Demo['type'] : workspace.active
-  })
-  const followNotice = useCallback((type: Demo['type']) => {
-    setNoticeType(type)
-    setPreview(undefined)
-    setPlaying(false)
-  }, [])
-  const live = workspace.cases[noticeType]
-  const intakeChoice = noticeType === 'normal' || noticeType === 'urgent'
-  const scenarioIntake = intakeChoice ? intake : noticeType === 'guard' ? 'field' : 'office'
-  const script = useMemo(() => guidedDemo(noticeType, scenarioIntake, start), [noticeType, scenarioIntake, start])
-  const replay = preview === undefined ? undefined : script[preview]
-  const current = preview ?? (welcome ? 0 : Math.max(1, script.findIndex(step => step.workspace.cases[noticeType].phase === live.phase)))
-  const guide = script[current]
-  const shown = replay?.workspace.cases[noticeType] ?? live
-  const operating = !welcome && !replay
+  const [motionPaused, setMotionPaused] = useState(false)
+  const [animateMessages, setAnimateMessages] = useState(false)
+  const remaining = useRef<number | undefined>(undefined)
+  const [perspective, setPerspective] = useState<Recipient | 'field'>()
+  const liveGuard = useDemo().guard
+  const [scenario, setScenario] = useState(() => ({ start: Date.now(), guard: liveGuard }))
+  const script = useMemo(() => guidedDemo(type, intake, scenario.start, scenario.guard), [type, intake, scenario])
+  const stageTitle = useRef<HTMLHeadingElement>(null)
+  const device = useRef<HTMLDivElement>(null)
+  const moveFocus = useRef(false)
+  useLayoutEffect(() => {
+    if (!moveFocus.current) return
+    moveFocus.current = false
+    const action = device.current?.querySelector<HTMLButtonElement>('.journey-screen-action button')
+    const target = action ?? stageTitle.current
+    target?.focus({ preventScroll: true })
+  }, [current, perspective])
+  const previous = useRef({ current: -1, script })
+  const contiguous = previous.current.script === script && previous.current.current + 1 === current
+  useEffect(() => { previous.current = { current, script } }, [current, script])
+  const step = script[current]
+  const last = script.length - 1
+  const manualMode = type === 'normal' || type === 'urgent'
+  const from = slideOrigin()
 
   useEffect(() => {
-    if (!playing) return
+    function hide() {
+      if (document.hidden) {
+        setPlaying(false)
+        setMotionPaused(true)
+      }
+    }
+    document.addEventListener('visibilitychange', hide)
+    return () => document.removeEventListener('visibilitychange', hide)
+  }, [])
+
+  useEffect(() => {
+    if (!playing || document.hidden) return
+    const transition = matchMedia('(prefers-reduced-motion: reduce)').matches ? 0 : step.shot === 'route' ? 4500 : 850
+    const reading = /revisa|parte/i.test(step.title) || step.shot === 'route' ? 8000 : 6000
+    const duration = remaining.current ?? reading + transition
+    const end = performance.now() + duration
     const timer = window.setTimeout(() => {
-      if (current === script.length - 1) setPlaying(false)
-      else setPreview(current + 1)
-    }, 4200)
-    return () => window.clearTimeout(timer)
-  }, [playing, current, script.length])
+      remaining.current = undefined
+      if (current === last) setPlaying(false)
+      else {
+        setPerspective(undefined)
+        setAnimateMessages(true)
+        setCurrent(current + 1)
+      }
+    }, duration)
+    return () => {
+      window.clearTimeout(timer)
+      if (remaining.current !== undefined) remaining.current = Math.max(0, end - performance.now())
+    }
+  }, [playing, current, last, step])
 
-  function leavePreview() {
+  function pause() {
+    // Conserva incluso un resto de cero si se pausa justo al terminar la lectura.
+    remaining.current ??= 0
     setPlaying(false)
-    setPreview(undefined)
-    setWelcome(false)
+    setMotionPaused(true)
+    setAnimateMessages(false)
   }
-
-  function openNotice(type: Demo['type']) {
-    dispatch({ type: 'select', notice: type })
-    setRequestedNotice({ type })
-    leavePreview()
-    document.getElementById('mapa-operativo')?.scrollIntoView({ block: 'start' })
-  }
-
-  function showOperation(id: Operation) {
-    setOperation(operation === id ? undefined : id)
-    if (operation !== id) requestAnimationFrame(() => operationsPanel.current?.scrollIntoView({ block: 'start' }))
-  }
-
-  function navigate(step: number) {
+  function navigate(index: number) {
+    remaining.current = undefined
     setPlaying(false)
-    setPreview(step)
+    setMotionPaused(false)
+    setAnimateMessages(index === current + 1)
+    setCurrent(index)
+    setPerspective(undefined)
+  }
+  function choosePerspective(next?: Recipient | 'field') {
+    pause()
+    setPerspective(next)
   }
 
-  const guidePanel = <section className="cinematic-guide" aria-label="Guía de la demo">
-      <div className="cinematic-guide-inner">
-        <div>
-          <div className="cinematic-dots" role="group" aria-label="Etapas">{script.map((item, index) =>
-            <button type="button" key={item.title} aria-label={item.title} aria-current={index === current ? 'step' : undefined} onClick={() => navigate(index)} />)}</div>
-          <small className="guided-step-number">Paso {current + 1} de {script.length}</small><strong>{guide.title}</strong><p>{guide.detail}</p>
-        </div>
-        <div className="cinematic-actions">
-          <button onClick={() => navigate(Math.max(0, current - 1))} disabled={current === 0}>Anterior</button>
-          <button onClick={() => { if (!playing && (preview === undefined || current === script.length - 1)) setPreview(0); setPlaying(!playing) }}>{playing ? 'Pausar' : 'Reproducir'}</button>
-          <button onClick={() => navigate(Math.min(script.length - 1, current + 1))} disabled={current === script.length - 1}>Siguiente</button>
-          <button onClick={() => { setPlaying(false); setPreview(undefined); setWelcome(true) }}>Reiniciar</button>
-          {replay && <button onClick={leavePreview}>Volver al aviso</button>}
+  return <main className="guided-journey" aria-label="Recorrido de un aviso">
+    <header className="journey-header">
+      <div className="journey-stage-copy">
+        <a className="journey-return" href={'/presentacion?diapositiva=' + (from ?? '9')}><ArrowLeft size={16} /> Volver a diapositiva {from ?? 9}</a>
+        <h1 className="sr-only">Recorrido de un aviso</h1>
+        <div aria-live="polite">
+          <div className="journey-stage-title"><h2 ref={stageTitle} tabIndex={-1}>{step.title}</h2><span>Paso {current + 1} de {script.length}</span></div>
+          <p>{step.detail}</p>
         </div>
       </div>
-    </section>
-
-  return <main className="shell workspace map-experience">
-    <header className="cinematic-heading">
-      <div><h1>De la alerta al informe</h1><p>Sigue el aviso {notices[noticeType].id} por la ciudad y mira qué ve cada persona en su pantalla.</p></div>
-      <div className="cinematic-intake" role="group" aria-label="Quién acepta el aviso">
-        <button aria-pressed={scenarioIntake === 'office'} disabled={!intakeChoice && scenarioIntake !== 'office'} onClick={() => { setIntake('office'); setPreview(undefined); setPlaying(false); setWelcome(true) }}>La oficina asigna</button>
-        <button aria-pressed={scenarioIntake === 'field'} disabled={!intakeChoice && scenarioIntake !== 'field'} onClick={() => { setIntake('field'); setPreview(undefined); setPlaying(false); setWelcome(true) }}>El trabajador acepta</button>
+      <div className="journey-options">
+        <label>Tipo de aviso<select value={type} onChange={event => { setType(event.target.value as NoticeType); navigate(0) }}>
+          {Object.entries(noticeTypes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}
+        </select></label>
+        <label>Asignación<select aria-label="Asignación" value={manualMode ? intake : type === 'guard' ? 'guard' : 'office'} disabled={!manualMode}
+          onChange={event => { setIntake(event.target.value as 'office' | 'field'); navigate(0) }}>
+          {type === 'guard' ? <option value="guard">Titular del turno</option> : <>
+            <option value="office">Desde oficina</option>{manualMode && <option value="field">Aceptación del trabajador</option>}
+          </>}
+        </select></label>
       </div>
     </header>
-    <LiveMap shot={replay?.shot ?? (welcome ? 'wide' : undefined)} replay={replay} welcome={!replay && welcome}
-      renderCoordination={operating && (live.phase === 'negotiating' || live.phase === 'review') ? (item, now) => <details className="guided-coordination"><summary>Ver oficina, WhatsApp y trabajador</summary><Coordination state={item} now={now} /></details> : undefined}
-      previewStep={preview} onNotice={followNotice} requestedNotice={requestedNotice}
-      mapOverlay={<MapClock state={shown} replay={replay} welcome={welcome && !replay || preview === 0} />}
-      renderCase={item => operating
-        ? <CaseExperience key={item.type + scenarioIntake} state={item} intake={scenarioIntake} />
-        : <GuidedDevice key={preview ?? 'welcome'} step={replay ?? script[0]} state={item} opening={preview === undefined || preview === 0}
-            advance={() => preview === undefined ? leavePreview() : navigate(Math.min(preview + 1, script.length - 1))}
-            operate={leavePreview} />}
-      renderMilestones={(item, now) => <Milestones state={item} now={now} />} />
-    {guidePanel}
-    <div className="journey-operations" role="group" aria-label="Gestión operativa">
-      {operations.map(({ id, label, Icon }) => <button key={id} type="button" aria-expanded={operation === id}
-        aria-controls="journey-operation" onClick={() => showOperation(id)}><Icon size={18} />{label}</button>)}
+    <div className="journey-composition">
+      <GuidedMap step={step} previous={contiguous ? script[current - 1] : undefined} type={type} opening={current === 0} paused={motionPaused} />
+      <section className="journey-context" aria-label="Dispositivos del aviso">
+        <div className="journey-views" role="group" aria-label="Perspectivas de WhatsApp">
+          <button type="button" aria-pressed={!perspective || perspective === 'field'} onClick={() => choosePerspective()}>Etapa</button>
+          {perspectives.map(({ id, label }) => <button key={id} type="button" aria-pressed={perspective === id}
+            title={'WhatsApp · ' + label} onClick={() => choosePerspective(id)}>{label}</button>)}
+        </div>
+        <div ref={device} className="journey-device-transition" >
+          <JourneyDevice step={step} type={type} opening={current === 0} perspective={perspective} animate={animateMessages} openWorker={() => { moveFocus.current = true; choosePerspective('field') }} advance={() => { moveFocus.current = true; navigate(Math.min(last, current + 1)) }} />
+        </div>
+      </section>
     </div>
-    <section id="journey-operation" className="journey-operation" ref={operationsPanel} hidden={!operation} aria-label="Gestión operativa">
-      {operation === 'tasks' && <TaskDashboard onSelect={openNotice} />}
-      {operation === 'agenda' && <section className="panel side-panel office-agenda"><h2>Agenda operativa</h2><Agenda workspace={workspace} /></section>}
-      {operation === 'fleet' && <FleetPanel embedded />}
-      {operation === 'history' && <DirectionHistory onSelect={openNotice} />}
-      {operation === 'guard' && <><section className="panel side-panel"><h2>Calendario y configuración de guardias</h2>
-        <GuardConfig settings={workspace.guard} state={workspace.cases.guard} />
-      </section><GuardSummary /><button className="btn btn-light" onClick={() => reset.current?.showModal()}>Reiniciar avisos operativos</button></>}
-    </section>
-    <dialog ref={reset} className="reset-dialog"><form method="dialog"><h2>Reiniciar demostración</h2><p>Se reiniciarán los cinco avisos y sus relojes en este navegador.</p>
-      <div className="actions"><button className="btn btn-light" autoFocus>Cancelar</button><button className="btn btn-primary" onClick={() => dispatch({ type: 'reset' })}>Reiniciar</button></div>
-    </form></dialog>
+    <div className="journey-navigation">
+      <ol className="journey-timeline" aria-label="Línea temporal">
+        {groups.map(group => <li key={group} data-current={step.group === group}>
+          <button type="button" className="journey-group" disabled={!script.some(item => item.group === group)} onClick={() => navigate(script.findIndex(item => item.group === group))}>{group}</button>
+          <div>{!script.some(item => item.group === group) && <small>No aplica</small>}{script.map((item, index) => item.group === group && <button type="button" key={item.title}
+            aria-label={item.title} title={item.title} data-complete={index < current} aria-current={index === current ? 'step' : undefined}
+            onClick={() => navigate(index)} />)}</div>
+        </li>)}
+      </ol>
+      <div className="journey-controls" role="group" aria-label="Controles del recorrido">
+        <button aria-label="Anterior" title="Anterior" onClick={() => navigate(current - 1)} disabled={current === 0}><ChevronLeft size={20} /></button>
+        <button className="journey-play" disabled={!playing && current === last} onClick={() => {
+          if (playing) pause()
+          else { setMotionPaused(false); setPlaying(true) }
+        }}>{playing ? <Pause size={17} /> : <Play size={17} />}{playing ? 'Pausar' : 'Reproducir'}</button>
+        <button aria-label="Siguiente" title="Siguiente" onClick={() => navigate(current + 1)} disabled={current === last}><ChevronRight size={20} /></button>
+        <button aria-label="Reiniciar" title="Reiniciar" onClick={() => { setScenario({ start: Date.now(), guard: liveGuard }); navigate(0) }}><RotateCcw size={17} /></button>
+      </div>
+    </div>
   </main>
 }

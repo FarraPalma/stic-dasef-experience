@@ -75,3 +75,8 @@ export function validReport(report: WorkReport) {
     (report.signature ? report.signature.length <= 110_000 && imageData.test(report.signature)
       : Boolean(report.justification?.trim() && report.justification.length <= 500))
 }
+
+export function activeAssignee(state: Demo) {
+  if (state.closedAt !== undefined || state.phase === 'finished' || state.phase === 'rejected') return undefined
+  return state.appointment?.worker ?? state.reservedBy ?? state.guardWorker
+}

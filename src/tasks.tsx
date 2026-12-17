@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { ArrowRight } from 'lucide-react'
-import { deadline, labels, remainingText, type Demo, type Phase } from './demo'
+import { deadline, labels, remainingText, type Demo, type Phase, type Workspace } from './demo'
 import { workerStatus } from './field'
 import { notices, noticeTypes, workers, type NoticeType } from './scenarios'
 import { dispatch, useClock, useDemo } from './store'
@@ -12,27 +12,39 @@ export const taskOrder = (a: Demo, b: Demo) => {
   return rank(a) - rank(b) || (deadline(a) ?? Infinity) - (deadline(b) ?? Infinity)
 }
 
+export function taskGroups(workspace: Workspace, now: number) {
+  const cases = Object.values(workspace.cases)
+  const available = workers.filter(person => workerStatus(workspace, person.id, now) === 'available')
+  const groups = [
+    { id: 'new', label: 'Nuevos', cases: cases.filter(item => item.phase === 'incoming') },
+    { id: 'review', label: 'Por aprobar', cases: cases.filter(item => item.phase === 'review') },
+    { id: 'active', label: 'En curso', cases: cases.filter(isActiveWork) },
+    { id: 'workers', label: 'Técnicos disponibles', cases: [] },
+  ].map(item => ({ ...item, count: item.id === 'workers' ? available.length : item.cases.length }))
+  return { cases, available, groups, guardWaiting: cases.filter(item => item.phase === 'awaitGuard').length }
+}
+
 export function TaskDashboard({ onSelect, compact = false }: { onSelect?: (type: NoticeType) => void; compact?: boolean }) {
   const workspace = useDemo(), now = useClock()
   const [group, setGroup] = useState(() => { const value = new URLSearchParams(location.search).get('lista'); return value && ['attention', 'new', 'review', 'active', 'workers', 'all'].includes(value) ? value : 'attention' })
   const [type, setType] = useState('all')
   const [phase, setPhase] = useState('all')
-  const cases = Object.values(workspace.cases)
-  const available = workers.filter(person => workerStatus(workspace, person.id, now) === 'available')
-  const groups = [
-    { id: 'new', label: 'Nuevos avisos', count: cases.filter(item => item.phase === 'incoming').length },
-    { id: 'review', label: 'Citas por aprobar', count: cases.filter(item => item.phase === 'review').length },
-    { id: 'active', label: 'Trabajos activos', count: cases.filter(isActiveWork).length },
-    { id: 'workers', label: 'Trabajadores disponibles', count: available.length },
-  ]
-  const visible = cases.filter(item => (group === 'all' || group === 'attention' && needsAttention(item) || group === 'new' && item.phase === 'incoming' || group === 'review' && item.phase === 'review' || group === 'active' && isActiveWork(item)) && (type === 'all' || item.type === type) && (phase === 'all' || item.phase === phase)).sort(taskOrder)
+  const { groups, available, cases, guardWaiting } = taskGroups(workspace, now)
+  const base = groups.find(item => item.id === group)?.cases ?? (group === 'all' ? cases : cases.filter(needsAttention))
+  const visible = base.filter(item => (type === 'all' || item.type === type) && (phase === 'all' || item.phase === phase)).sort(taskOrder)
+  const pending = cases.filter(needsAttention).length
+  const filtered = type !== 'all' || phase !== 'all'
   function choose(id: string) { setGroup(id); setType('all'); setPhase('all'); const url = new URL(location.href); url.searchParams.set('lista', id); history.replaceState(null, '', url.pathname + url.search) }
   function select(notice: NoticeType) { dispatch({ type: 'select', notice }); onSelect?.(notice) }
   return <section className={'task-dashboard' + (compact ? ' compact' : '')} aria-label="Bandeja de entrada">
     <div className="task-indicators" aria-label="Acciones pendientes">{groups.map(item => <button key={item.id} type="button" aria-pressed={group === item.id} onClick={() => choose(item.id)}><span>{item.label}</span><strong>{item.count}</strong><ArrowRight size={16} aria-hidden="true" /></button>)}</div>
-    <div className="task-list-heading"><h2>{group === 'workers' ? 'Disponibles ahora' : group === 'attention' ? 'Avisos que necesitan atención' : groups.find(item => item.id === group)?.label ?? 'Todos los avisos'}</h2>{group !== 'attention' && <button className="text-link" onClick={() => choose('attention')}>Ver pendientes</button>}</div>
+    <div className="task-list-heading"><h2>{group === 'workers' ? 'Disponibles ahora' : group === 'attention' ? `Pendientes (${pending}) · ${groups[0].count} nuevos y ${guardWaiting} ${guardWaiting === 1 ? 'guardia' : 'guardias'} en espera` : groups.find(item => item.id === group)?.label ?? 'Todos los avisos'}</h2>{group !== 'attention' && <button className="text-link" onClick={() => choose('attention')}>Ver pendientes</button>}</div>
     {group === 'workers' ? <div className="available-people">{available.map(person => <div key={person.id}><strong>{person.name}</strong><span>{person.role} · Disponible</span><a className="text-link" href="/live">Ver en el mapa <ArrowRight size={16} /></a></div>)}{!available.length && <p>No hay trabajadores libres en este momento.</p>}<p className="muted">Disponibilidad de la jornada simulada. La asignación comprueba además la compatibilidad con cada aviso.</p></div> : <>
-      <details className="task-filters"><summary>Filtrar avisos</summary><div className="form-grid"><label>Tipo<select aria-label="Tipo de aviso" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label>Estado<select aria-label="Estado del aviso" value={phase} onChange={event => { setPhase(event.target.value); setGroup('all') }}><option value="all">Todos</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id as Phase}>{name}</option>)}</select></label></div></details>
+      <details className="task-filters"><summary>Filtrar avisos</summary><div className="form-grid"><label>Tipo<select aria-label="Tipo de aviso" value={type} onChange={event => setType(event.target.value)}><option value="all">Todos</option>{Object.entries(noticeTypes).map(([id, name]) => <option key={id} value={id}>{name}</option>)}</select></label><label>Estado<select aria-label="Estado del aviso" value={phase} onChange={event => { setPhase(event.target.value) }}><option value="all">Todos</option>{Object.entries(labels).map(([id, name]) => <option key={id} value={id as Phase}>{name}</option>)}</select></label></div></details>
+      {filtered && <div className="actions task-filter-status"><p>Mostrando {visible.length} de {base.length}</p>
+        {type !== 'all' && <button className="btn btn-light" onClick={() => setType('all')}>{noticeTypes[type as NoticeType]} ×</button>}
+        {phase !== 'all' && <button className="btn btn-light" onClick={() => setPhase('all')}>{labels[phase as Phase]} ×</button>}
+        <button className="text-link" onClick={() => { setType('all'); setPhase('all') }}>Quitar filtros</button></div>}
       <div className="task-list inbox-list">{visible.map(state => {
         const by = deadline(state)
         const content = <><span className={'notice-tag notice-' + state.type}>{noticeTypes[state.type]}</span><strong>{notices[state.type].title}</strong><span className="task-customer">{notices[state.type].customer} · {notices[state.type].id}</span><span className="task-state">{labels[state.phase]}</span>{by !== undefined && state.arrivedAt === undefined && needsAttention(state) && <time className={'task-deadline notice-' + state.type}>{by <= now ? 'Plazo vencido' : remainingText(by - now)}</time>}<ArrowRight size={17} aria-hidden="true" /></>
@@ -49,11 +61,13 @@ export function SectionNav({ items, value, change, label }: { items: { id: strin
 
 export function useSection(fallback: string, allowed: string[]) {
   const [section, setSection] = useState(() => { const value = new URLSearchParams(location.search).get('seccion'); return value && allowed.includes(value) ? value : fallback })
-  function change(value: string) {
+  function change(value: string, replace = false) {
+    if (section === value) return
     setSection(value)
     const url = new URL(location.href)
     url.searchParams.set('seccion', value)
-    history.replaceState(null, '', url.pathname + url.search)
+    if (replace) history.replaceState(null, '', url)
+    else history.pushState(null, '', url)
     window.scrollTo(0, 0)
   }
   return [section, change] as const
